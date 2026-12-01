@@ -12,7 +12,7 @@ import type { ApiError } from "@/lib/axios";
 
 /**
  * Connections — the user's received/sent requests (plus a History of resolved ones),
- * with inline + drawer actions (accept / decline for received, withdraw for sent). Data + actions are API-driven via `connections.service`.
+ * with inline actions (accept / decline for received, withdraw for sent). Data + actions are API-driven via `connections.service`.
  */
 export default function ConnectionsPage() {
   const router = useRouter();
@@ -45,8 +45,8 @@ export default function ConnectionsPage() {
 
   /**
    * Update one row in place. A status change affects exactly one request, so refetching
-   * the whole list for it is a wasted round-trip (and made the list flicker behind the
-   * open drawer). Mirrors the `patchAdmin` pattern in admin-management.
+   * the whole list for it is a wasted round-trip.
+   * Mirrors the `patchAdmin` pattern in admin-management.
    */
   const patchRequest = (id: string, status: ConnectionStatus, declineReason?: string) =>
     setRequests((prev) =>
@@ -67,7 +67,7 @@ export default function ConnectionsPage() {
       patchRequest(id, status, status === "DECLINED" ? reason : undefined);
     } catch (err) {
       toast.error((err as ApiError).message ?? "Couldn't complete the action. Please try again.");
-      throw err; // keep the drawer/modal open on failure
+      throw err; // keep the modal open on failure
     }
   };
 
