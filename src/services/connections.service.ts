@@ -32,6 +32,7 @@ export async function sendConnectionRequest(
 /** Raw connection row as returned by GET /connections/{direction}. */
 export interface RawConnection {
   connection_id?: number | string;
+  deal_room_id?: string | null;
   connection_message?: string;
   product_service_details?: string;
   match_reason?: string | null;
@@ -48,12 +49,20 @@ export interface RawConnection {
   requester_company_name?: string;
   requester_profile_photo?: string | null;
   requester_city?: string | null;
+  requester_user_id?: string;
+  requester_role_id?: number;
+  requester_company_id?: string;
+  requester_is_kyc_verified?: boolean | null;
   recipient_first_name?: string;
   recipient_last_name?: string;
   recipient_role_code?: string;
   recipient_company_name?: string;
   recipient_profile_photo?: string | null;
   recipient_city?: string | null;
+  recipient_user_id?: string;
+  recipient_role_id?: number;
+  recipient_company_id?: string;
+  recipient_is_kyc_verified?: boolean | null;
 }
 
 /** Normalize one raw backend row into the UI's ConnectionRequest. Exported for the
@@ -70,6 +79,10 @@ export function toConnectionRequest(raw: RawConnection, direction: ConnectionDir
           company: raw.recipient_company_name,
           photoKey: raw.recipient_profile_photo,
           city: raw.recipient_city,
+          userId: raw.recipient_user_id,
+          roleId: raw.recipient_role_id,
+          companyId: raw.recipient_company_id,
+          verified: raw.recipient_is_kyc_verified,
         }
       : {
           first: raw.requester_first_name,
@@ -78,6 +91,10 @@ export function toConnectionRequest(raw: RawConnection, direction: ConnectionDir
           company: raw.requester_company_name,
           photoKey: raw.requester_profile_photo,
           city: raw.requester_city,
+          userId: raw.requester_user_id,
+          roleId: raw.requester_role_id,
+          companyId: raw.requester_company_id,
+          verified: raw.requester_is_kyc_verified,
         };
   const name = [other.first, other.last].filter(Boolean).join(" ").trim();
   const intent = Array.isArray(raw.bussiness_intent)
@@ -86,12 +103,17 @@ export function toConnectionRequest(raw: RawConnection, direction: ConnectionDir
 
   return {
     id: String(raw.connection_id ?? ""),
+    dealRoomId: raw.deal_room_id ?? null,
     direction,
+    userId: other.userId,
+    roleId: other.roleId,
+    companyId: other.companyId,
     name: name || other.company || "—",
     company: other.company ?? "",
     role: normalizeRole(other.role) ?? "startup",
     photoKey: other.photoKey,
     city: other.city ?? "",
+    isVerified: other.verified === true,
     intent,
     message: raw.connection_message ?? "",
     productServiceDetails: raw.product_service_details ?? "",

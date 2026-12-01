@@ -60,11 +60,36 @@ export interface GetProfileResponse {
 export interface ViewedUserProfile {
   fields: ProfileField[];
   connectionStatus: ConnectionStatus | null;
+  /** The live request/connection with the viewer; null when there is none. */
+  connection: ViewedConnection | null;
+  /** The viewed company's verification checks. */
+  verification: CompanyVerification | null;
+}
+
+export interface ViewedConnection {
+  /** True when the viewer sent the request. */
+  is_requester: boolean;
+  match_percentage: number | null;
+  match_reason: string | null;
+  deal_room_id: string | null;
+}
+
+export interface CompanyVerification {
+  is_kyc_verified: boolean;
+  numbers: VerificationItem[];
+  documents: VerificationItem[];
+}
+
+export interface VerificationItem {
+  label: string;
+  verified: boolean;
 }
 
 interface RoleDetailsPayload {
   fields?: ProfileField[];
   connection_status?: string | null;
+  connection?: ViewedConnection | null;
+  verification?: CompanyVerification | null;
 }
 
 export interface GetRoleDetailsResponse {
@@ -163,11 +188,13 @@ export async function getUserRoleDetails(params: {
   const { data } = await api.get<GetRoleDetailsResponse>(API_ENDPOINTS.USER_ROLE_DETAILS, { params });
   const payload = data.data;
   if (Array.isArray(payload)) {
-    return { fields: payload, connectionStatus: null };
+    return { fields: payload, connectionStatus: null, connection: null, verification: null };
   }
   return {
     fields: payload?.fields ?? [],
     connectionStatus: parseConnectionStatus(payload?.connection_status ?? null),
+    connection: payload?.connection ?? null,
+    verification: payload?.verification ?? null,
   };
 }
 

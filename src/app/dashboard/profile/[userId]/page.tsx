@@ -1,40 +1,33 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { AsyncState } from "@/components/ui/AsyncState";
 import { Icon } from "@/components/ui/Icon";
-import { Avatar } from "@/components/ui/Avatar";
 import { Loader } from "@/components/common/loader";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { isStaffRole, normalizeRole, type Role } from "@/lib/roles";
-import { getUserRoleDetails, type ProfileField } from "@/services/user.service";
-import { normalizeValue, PROFILE_SECTIONS } from "@/app/dashboard/profile/page";
+import { getUserRoleDetails, type ProfileField, type ViewedUserProfile } from "@/services/user.service";
+import { normalizeValue } from "@/app/dashboard/profile/page";
 import { parseFounders, FoundersList } from "@/components/onboarding/StartupProfileFields";
 import { getFieldOptionConfig } from "@/lib/profile-field-options";
+import { ConnectionAvatar } from "@/components/dashboard/connections/ConnectionsList";
 import { ProposalFormModal } from "@/components/dashboard/connections/ProposalFormModal";
 import { useSenderIdentity } from "@/components/dashboard/connections/sender-identity";
 import { DocumentPreviewModal } from "@/components/onboarding/DocumentPreviewModal";
 import { VideoPreviewModal } from "@/components/onboarding/VideoPreviewModal";
-import { StatusPill } from "@/components/dashboard/kyc-status";
-import {
-  canSendConnectionRequest,
-  connectButtonIcon,
-  connectButtonLabel,
-  connectionPresenceMeta,
-} from "@/lib/connections";
+import { canSendConnectionRequest, rationaleReasons, roleLabelFor } from "@/lib/connections";
 import { profilePhotoKey } from "@/lib/useMyProfilePhoto";
 import type { ApiError } from "@/lib/axios";
-import type { ConnectionStatus } from "@/types/api.types";
 
-/** Fields never rendered as a row — leaked secrets, and the profile photo, which is
- *  shown as the header avatar rather than as its raw storage key. */
-const HIDDEN_FIELDS = new Set(["password", "profile_photo"]);
+/** Fields never used on this page — leaked secrets. */
+const HIDDEN_FIELDS = new Set(["password"]);
 
-/** Columns whose presence identifies the profile's role (mirrors the section
- *  groupings on My Profile — there's no explicit "role" field in this response). */
+/** Columns whose presence identifies the profile's role (there's no explicit "role"
+ *  field in this response). */
 const ROLE_SIGNAL_COLUMNS: { columns: string[]; role: Role }[] = [
-  { columns: ["b2b_sub_sector", "b2b_intent"], role: "b2b_enterprise" },
+  { columns: ["business_type", "revenue_band", "b2b_sub_sector", "b2b_intent"], role: "b2b_enterprise" },
   { columns: ["investor_type", "ticket_size_amt_min", "investor_intent"], role: "investor" },
   { columns: ["funding_stage", "startup_intent", "startup_industry_sector"], role: "startup" },
 ];
@@ -52,117 +45,106 @@ function fieldValue(fields: ProfileField[], columnName: string): string {
   return typeof f.value === "string" ? f.value : Array.isArray(f.value) ? f.value.join(", ") : "";
 }
 
-/** Columns that hold an uploaded document's S3 key — shown as a provided marker rather
- *  than the raw key. */
-const DOCUMENT_COLUMNS = new Set(["incorporation_certificate", "pitch_deck_certificate"]);
-
-/**
- * Plain read-only display for one profile field — label above, value below as text
- * (or chips for multi-select), instead of the input-styled boxes `ProfileFieldRow`
- * renders. Reuses the same value normalization + option-label mapping as My Profile so
- * stored codes read as their human labels.
- */
-function ReadOnlyField({
-  field,
-  onPreview,
-  onPlayVideo,
-}: {
-  field: ProfileField;
-  /** Open the shared preview modal for a document field's stored key. */
-  onPreview: (s3Key: string, title: string) => void;
-  /** Open the video player for this user's intro video. Omitted for viewers who can't play it. */
-  onPlayVideo?: (title: string) => void;
-}) {
-  const label = field.label ?? field.columnName;
-  const cfg = getFieldOptionConfig(field.columnName);
-  const options = cfg?.options ?? field.options ?? [];
-  const labelFor = (v: string) => options.find((o) => o.value === v)?.label ?? v;
+/** A field's stored value as display text, with option codes mapped to their labels. */
+function displayValues(fields: ProfileField[], columnName: string): string[] {
+  const field = fields.find((f) => f.columnName === columnName);
+  if (!field) return [];
+  const options = getFieldOptionConfig(columnName)?.options ?? field.options ?? [];
   const normalized = normalizeValue(field);
-
-  const dash = <span className="text-sm text-outline-variant">—</span>;
-  let body: ReactNode;
-
-  if (field.columnName === "founders") {
-    const founders = parseFounders(field.value);
-    body = <FoundersList founders={founders} />;
-  } else if (Array.isArray(normalized)) {
-    // `founders` is an array of {name, url} objects, not option codes — rendering one
-    // as a React child throws, so keep only entries that resolve to a string.
-    const chips = normalized
-      .map(labelFor)
-      .filter((c): c is string => typeof c === "string" && c.length > 0);
-    body = chips.length ? (
-      <div className="flex flex-wrap gap-1.5">
-        {chips.map((c) => (
-          <span
-            key={c}
-            className="rounded-lg bg-secondary-container px-2.5 py-0.5 text-xs font-semibold text-on-secondary-container"
-          >
-            {c}
-          </span>
-        ))}
-      </div>
-    ) : (
-      dash
-    );
-  } else if (field.columnName === "intro_video") {
-    // The stored key is never shown or fetched here — playback goes through the
-    // viewer-checked signed-URL endpoint (view-only, no download).
-    body = normalized ? (
-      <span className="inline-flex items-center gap-2 text-sm font-medium text-on-surface">
-        <Icon name="videocam" size={16} className="shrink-0 text-primary" />
-        Video provided
-        {onPlayVideo && (
-          <button
-            type="button"
-            onClick={() => onPlayVideo(label)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 text-sm font-semibold text-primary transition-colors hover:bg-primary-container/40"
-          >
-            <Icon name="visibility" size={16} />
-            Preview
-          </button>
-        )}
-      </span>
-    ) : (
-      dash
-    );
-  } else if (DOCUMENT_COLUMNS.has(field.columnName)) {
-    // The stored value is an S3 key, never shown raw — it's a marker plus a Preview
-    // button that streams the file through the same modal My Profile uses.
-    body = normalized ? (
-      <span className="inline-flex items-center gap-2 text-sm font-medium text-on-surface">
-        <Icon name="description" size={16} className="shrink-0 text-primary" />
-        Document provided
-        <button
-          type="button"
-          onClick={() => onPreview(normalized, label)}
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-0.5 text-sm font-semibold text-primary transition-colors hover:bg-primary-container/40"
-        >
-          <Icon name="visibility" size={16} />
-          Preview
-        </button>
-      </span>
-    ) : (
-      dash
-    );
-  } else {
-    const text = normalized ? labelFor(normalized) : "";
-    body = text ? <p className="break-words text-sm font-medium text-on-surface">{text}</p> : dash;
-  }
-
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="px-0.5 font-label text-xs font-bold uppercase tracking-wide text-on-surface-variant">{label}</span>
-      {body}
-    </div>
-  );
+  return (Array.isArray(normalized) ? normalized : [normalized])
+    .filter(Boolean)
+    .map((v) => options.find((o) => o.value === v)?.label ?? v);
 }
 
+const displayValue = (fields: ProfileField[], columnName: string): string =>
+  displayValues(fields, columnName).join(", ");
+
+/** "10 – 20" from a min/max column pair; a single bound when only one is set. */
+function rangeValue(fields: ProfileField[], min: string, max: string, currency?: string): string {
+  const range = [displayValue(fields, min), displayValue(fields, max)]
+    .filter(Boolean)
+    .map((v) => (Number.isFinite(Number(v)) ? Number(v).toLocaleString("en-IN") : v))
+    .join(" – ");
+  const unit = currency ? displayValue(fields, currency) : "";
+  return range && unit ? `${range} ${unit}` : range;
+}
+
+type Fact = [label: string, value: string];
+
+/** The role-specific rows of the Details card. */
+function roleFacts(fields: ProfileField[], role: Role | null): Fact[] {
+  const v = (column: string) => displayValue(fields, column);
+  if (role === "startup") {
+    return [
+      ["Looking for", v("startup_intent")],
+      ["Industry", v("startup_industry_sector")],
+      ["Stage", v("funding_stage")],
+      ["Raising", rangeValue(fields, "funding_ask_amt_min", "funding_ask_amt_max", "funding_currency")],
+      ["Team", rangeValue(fields, "team_size_min", "team_size_max")],
+    ];
+  }
+  if (role === "investor") {
+    return [
+      ["Looking for", v("investor_intent")],
+      ["Investor type", v("investor_type")],
+      ["Ticket size", rangeValue(fields, "ticket_size_amt_min", "ticket_size_amt_max", "ticket_currency")],
+      ["Stages", v("prefrerred_investment_stage") || v("stage_focus")],
+      ["Sector preference", v("investor_sector_preference")],
+      ["Invests in", v("geographic_investment_preference") || v("geographic_investment_preference_continent")],
+      ["Investments to date", v("number_of_investments_to_date")],
+      ["Portfolio", v("investor_portfolio_overview")],
+    ];
+  }
+  if (role === "b2b_enterprise") {
+    return [
+      ["Looking for", v("b2b_intent")],
+      ["Business type", v("business_type")],
+      ["Industry vertical", v("industry_vertical")],
+      ["Revenue", v("revenue_band")],
+      ["Years trading", v("years_in_operation")],
+      ["MOQ", v("min_order_quantity")],
+      ["Export ready", v("export_rediness")],
+      ["Products / services", v("products_ervice_Offered")],
+      ["Capacity", v("operational_capacity_description")],
+    ];
+  }
+  return [];
+}
+
+/** The role's "What they're looking for" free text. */
+const NEEDS_COLUMN: Partial<Record<Role, string>> = {
+  startup: "use_of_funds",
+  investor: "investment_thesis",
+  b2b_enterprise: "business_requirements",
+};
+
+/** Uploaded files, previewed through the shared modals; the S3 key is never shown. */
+const DOCUMENTS: { column: string; label: string }[] = [
+  { column: "pitch_deck_certificate", label: "Pitch deck" },
+  { column: "incorporation_certificate", label: "Incorporation certificate" },
+];
+
+/** Only ever link out over http(s); a bare domain gets https. */
+function externalUrl(raw: string): string {
+  if (!raw) return "";
+  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+}
+
+/* Prototype `.card`, `.section-title`, `.btn`, `.tag`. */
+const CARD = "flex min-w-0 flex-col gap-[14px] rounded-[14px] border border-[#E3E8EE] bg-white p-5";
+const SECTION_TITLE = "font-headline text-base font-bold tracking-[-0.01em] text-[#1A1F2B]";
+const BTN =
+  "inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 text-[13.5px] font-semibold transition-colors disabled:cursor-not-allowed";
+const BTN_PRIMARY = `${BTN} border-transparent bg-primary text-white hover:bg-[#0A49B0]`;
+const BTN_SECONDARY = `${BTN} border-[#CFD6DF] bg-white text-primary hover:border-primary hover:bg-[#EAF1FC] disabled:border-[#E3E8EE] disabled:text-[#A8BFE8] disabled:hover:bg-white`;
+const TAG = "inline-flex rounded-md border border-[#E3E8EE] bg-[#F6F8FA] px-2.5 py-0.5 text-[11.5px] font-medium text-[#5B6472]";
+const PREVIEW_LINK = "text-[13px] font-semibold text-primary hover:underline";
+
 /**
- * Read-only profile page for a navbar search result (GET /users/role-details).
- * User roles get a Connect button that opens the connection-request flow
- * (disabled when a blocking connection already exists). Staff (admin /
- * super_admin) can view the profile but cannot send a request.
+ * Read-only member profile (GET /users/role-details), opened from search and from the
+ * Connections screen. Laid out like the prototype's member page, with role-specific
+ * details. User roles get a main button that follows the connection (request, sent,
+ * respond, open deal room); staff (admin / super_admin) can only view.
  * `useSearchParams` requires a Suspense boundary — see UserProfilePage below.
  */
 function UserProfilePageContent() {
@@ -175,8 +157,7 @@ function UserProfilePageContent() {
   const userId = params.userId;
   const canOfferConnect = !isStaffRole(viewerRole);
 
-  const [fields, setFields] = useState<ProfileField[] | null>(null);
-  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus | null>(null);
+  const [profile, setProfile] = useState<ViewedUserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [proposalOpen, setProposalOpen] = useState(false);
@@ -191,12 +172,9 @@ function UserProfilePageContent() {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    setConnectionStatus(null);
+    setProfile(null);
     getUserRoleDetails({ userId, roleId, companyId })
-      .then((profile) => {
-        setFields(profile.fields);
-        setConnectionStatus(profile.connectionStatus);
-      })
+      .then(setProfile)
       .catch((err) => setError((err as ApiError).message ?? "Couldn't load this profile. Please try again."))
       .finally(() => setLoading(false));
   }, [userId, roleId, companyId]);
@@ -207,133 +185,283 @@ function UserProfilePageContent() {
   }, [load]);
 
   // De-dupe (the API returns some columns twice) and drop secrets.
-  const visibleFields: ProfileField[] = [];
+  const fields: ProfileField[] = [];
   const seen = new Set<string>();
-  for (const f of fields ?? []) {
+  for (const f of profile?.fields ?? []) {
     if (HIDDEN_FIELDS.has(f.columnName) || seen.has(f.columnName)) continue;
     seen.add(f.columnName);
-    visibleFields.push(f);
+    fields.push(f);
   }
 
-  const fieldByColumn = new Map(visibleFields.map((f) => [f.columnName, f]));
-  const sectionColumns = new Set(PROFILE_SECTIONS.flatMap((s) => s.columns));
-  const leftoverFields = visibleFields.filter((f) => !sectionColumns.has(f.columnName));
+  const name = [fieldValue(fields, "first_name"), fieldValue(fields, "last_name")].filter(Boolean).join(" ").trim();
+  const company = fieldValue(fields, "organization_name") || fieldValue(fields, "company_name");
+  const role = inferRole(fields);
+  const v = (column: string) => displayValue(fields, column);
+  const city = v("city");
+  const meta = [[role ? roleLabelFor(role) : "", company].filter(Boolean).join(", "), city].filter(Boolean).join(" · ");
+  const sectors = displayValues(fields, "primary_sector");
+  const about = v("short_bio") || v("business_description");
+  const needsColumn = role ? NEEDS_COLUMN[role] : undefined;
+  const needs = needsColumn ? v(needsColumn) : "";
 
-  const name = [fieldValue(visibleFields, "first_name"), fieldValue(visibleFields, "last_name")]
-    .filter(Boolean)
-    .join(" ")
-    .trim();
-  const company = fieldValue(visibleFields, "organization_name") || fieldValue(visibleFields, "company_name");
-  const canConnect = canSendConnectionRequest(connectionStatus);
+  const connectionStatus = profile?.connectionStatus ?? null;
+  const connection = profile?.connection ?? null;
+  const verification = profile?.verification ?? null;
+  const connected = connectionStatus === "ACCEPTED";
+  // Contact details show once connected; staff always see them.
+  const showContact = connected || !canOfferConnect;
 
-  const renderField = (field: ProfileField) => {
-    const fullWidth = field.type === "textarea" || field.type === "array";
+  const allFacts: Fact[] = [
+    ["Based in", [city, v("state")].filter(Boolean).join(", ")],
+    ["Sectors", sectors.join(", ")],
+    ...roleFacts(fields, role),
+  ];
+  const facts = allFacts.filter(([, value]) => value);
+  const allLinks: Fact[] = [
+    ["Website", externalUrl(fieldValue(fields, "company_website_url"))],
+    ["LinkedIn", externalUrl(fieldValue(fields, "linkedin_profile_url"))],
+  ];
+  const links = allLinks.filter(([, url]) => url);
+  const email = fieldValue(fields, "company_email");
+  const phone = [fieldValue(fields, "country_code"), fieldValue(fields, "mobile_number")].filter(Boolean).join(" ");
+
+  const documents = DOCUMENTS.map((d) => ({ ...d, s3Key: fieldValue(fields, d.column) })).filter((d) => d.s3Key);
+  const hasVideo = Boolean(fieldValue(fields, "intro_video"));
+  const founderField = fields.find((f) => f.columnName === "founders");
+  const founders = founderField ? parseFounders(founderField.value) : [];
+
+  const reasons = rationaleReasons(connection?.match_reason);
+  const matchPercentage = connection?.match_percentage;
+  const checks = [...(verification?.numbers ?? []), ...(verification?.documents ?? [])];
+
+  const mainAction = () => {
+    if (connected) {
+      return connection?.deal_room_id ? (
+        <Link href={`/dashboard/deal-room/${connection.deal_room_id}`} className={BTN_SECONDARY}>
+          <Icon name="forum" size={16} />
+          Open deal room
+        </Link>
+      ) : null;
+    }
+    if (canSendConnectionRequest(connectionStatus)) {
+      return (
+        <button type="button" onClick={() => setProposalOpen(true)} className={BTN_PRIMARY}>
+          Request introduction
+        </button>
+      );
+    }
+    if (connection && !connection.is_requester) {
+      return (
+        <Link href="/dashboard/connections" className={BTN_PRIMARY}>
+          <Icon name="inbox" size={16} />
+          Respond to request
+        </Link>
+      );
+    }
     return (
-      <div key={field.columnName} className={fullWidth ? "sm:col-span-2" : ""}>
-        <ReadOnlyField
-          field={field}
-          onPreview={(s3Key, title) => setPreview({ s3Key, title })}
-          // Staff have no video-url permission, so they only see that a video exists.
-          onPlayVideo={canOfferConnect ? setVideoTitle : undefined}
-        />
-      </div>
+      <button type="button" disabled className={BTN_SECONDARY}>
+        <Icon name="schedule" size={16} />
+        Request sent
+      </button>
     );
   };
 
   return (
-    <div className="flex h-full flex-col">
-      {/* ── Page Header — mirrors My Profile's header ── */}
-      <div className="flex shrink-0 items-center gap-2.5 border-b border-outline-variant/20 bg-surface-container-lowest px-4 py-4 sm:gap-3 sm:px-6 sm:py-5 md:px-8">
+    <div className="thin-scrollbar h-full overflow-y-auto">
+      <div className="flex w-full max-w-[1180px] flex-col px-4 pb-10 pt-4 sm:px-8 sm:pt-5">
         <button
           type="button"
           onClick={() => router.back()}
-          aria-label="Back"
-          className="flex size-9 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+          className="mb-4 inline-flex w-fit items-center gap-1.5 text-[13px] font-semibold text-[#5B6472] hover:text-[#1A1F2B]"
         >
-          <Icon name="arrow_back" size={20} />
+          <Icon name="arrow_back" size={16} />
+          Back
         </button>
-        <Avatar
-          photoKey={profilePhotoKey(fields ?? [])}
-          alt={name || "Profile Photo"}
-          className="size-10 shrink-0 rounded-full sm:size-11"
-        >
-          <div className="flex size-10 items-center justify-center rounded-full bg-primary-container text-on-primary-container sm:size-11">
-            <Icon name="account_circle" size={24} />
-          </div>
-        </Avatar>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate font-headline text-lg font-bold text-on-surface sm:text-xl">{name || "Profile"}</h1>
-          <p className="truncate text-xs text-on-surface-variant">{company || "View-only profile"}</p>
-        </div>
-        {!loading && !error && visibleFields.length > 0 && (
-          <StatusPill {...connectionPresenceMeta(connectionStatus)} />
-        )}
-      </div>
 
-      {/* ── Body — same section grouping as My Profile ── */}
-      <div className="thin-scrollbar flex-1 overflow-y-auto px-4 py-5 sm:px-6 md:px-8 md:py-7">
         <AsyncState
           loading={loading}
           error={error}
           onRetry={load}
-          isEmpty={!loading && !error && visibleFields.length === 0}
+          isEmpty={!loading && !error && fields.length === 0}
           emptyIcon="person_off"
           emptyText="No profile data found."
         >
-          <div className="mx-auto max-w-4xl">
-            <div className="flex flex-col gap-8">
-              {PROFILE_SECTIONS.map((section) => {
-                const present = section.columns
-                  .map((col) => fieldByColumn.get(col))
-                  .filter((f): f is ProfileField => Boolean(f));
-                if (present.length === 0) return null;
-                return (
-                  <section key={section.title} className="flex flex-col gap-4">
-                    <h3 className="border-b border-outline-variant/20 pb-2 font-headline text-sm font-bold uppercase tracking-wide text-on-surface">
-                      {section.title}
-                    </h3>
-                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">{present.map(renderField)}</div>
-                  </section>
-                );
-              })}
+          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="flex min-w-0 flex-col gap-4">
+              <div className={CARD}>
+                <div className="flex flex-wrap items-start gap-[18px]">
+                  <ConnectionAvatar name={name || company} size={84} photoKey={profilePhotoKey(fields)} />
+                  <div className="flex min-w-0 flex-1 basis-52 flex-col gap-1.5">
+                    <h1 className="flex flex-wrap items-center gap-2 font-headline text-[22px] font-bold tracking-[-0.01em] text-[#1A1F2B]">
+                      {name || "Profile"}
+                      {verification?.is_kyc_verified && (
+                        <span
+                          title="KYC verified by Bridge"
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#EAF1FC] px-2 py-0.5 font-body text-[11px] font-semibold leading-normal tracking-normal text-primary"
+                        >
+                          <Icon name="shield" size={12} />
+                          Verified
+                        </span>
+                      )}
+                    </h1>
+                    <p className="text-[13px] text-[#5B6472]">{meta}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {role && <span className={TAG}>{roleLabelFor(role)}</span>}
+                      {sectors.map((sector) => (
+                        <span key={sector} className={TAG}>
+                          {sector}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  {typeof matchPercentage === "number" && (
+                    <div className="flex flex-none flex-col items-end gap-0.5">
+                      <b className="font-headline text-[28px] font-bold leading-none tabular-nums text-primary">{matchPercentage}%</b>
+                      <span className="text-[11px] text-[#5B6472]">fit</span>
+                    </div>
+                  )}
+                </div>
+                {canOfferConnect && <div className="flex flex-wrap items-center gap-2.5">{mainAction()}</div>}
+              </div>
 
-              {leftoverFields.length > 0 && (
-                <section className="flex flex-col gap-4">
-                  <h3 className="border-b border-outline-variant/20 pb-2 font-headline text-sm font-bold uppercase tracking-wide text-on-surface">
-                    Additional Information
-                  </h3>
-                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">{leftoverFields.map(renderField)}</div>
-                </section>
+              {(about || needs) && (
+                <div className={CARD}>
+                  {about && (
+                    <>
+                      <h2 className={SECTION_TITLE}>About</h2>
+                      <p className="whitespace-pre-line break-words text-[13.5px]">{about}</p>
+                    </>
+                  )}
+                  {needs && (
+                    <>
+                      <h2 className={SECTION_TITLE}>What they’re looking for</h2>
+                      <p className="whitespace-pre-line break-words text-[13.5px]">{needs}</p>
+                    </>
+                  )}
+                </div>
               )}
+
+              <div className={CARD}>
+                <h2 className={SECTION_TITLE}>Details</h2>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-[13px]">
+                  {facts.map(([label, value]) => (
+                    <div key={label} className="contents">
+                      <dt className="text-[#5B6472]">{label}</dt>
+                      <dd className="break-words font-medium">{value}</dd>
+                    </div>
+                  ))}
+                  {links.map(([label, url]) => (
+                    <div key={label} className="contents">
+                      <dt className="text-[#5B6472]">{label}</dt>
+                      <dd className="break-all font-medium">
+                        <a href={url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                          {url}
+                        </a>
+                      </dd>
+                    </div>
+                  ))}
+                  <dt className="text-[#5B6472]">Contact</dt>
+                  <dd className="break-words font-medium">
+                    {showContact ? (
+                      [email, phone].filter(Boolean).join(" · ") || "—"
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[#5B6472]">
+                        <Icon name="lock" size={12} />
+                        Visible to connections
+                      </span>
+                    )}
+                  </dd>
+                </dl>
+              </div>
+
+              {founders.length > 0 && (
+                <div className={CARD}>
+                  <h2 className={SECTION_TITLE}>Founders</h2>
+                  <FoundersList founders={founders} />
+                </div>
+              )}
+
+              {(documents.length > 0 || hasVideo) && (
+                <div className={CARD}>
+                  <h2 className={SECTION_TITLE}>Documents</h2>
+                  <ul className="flex flex-col gap-2 text-[13px]">
+                    {documents.map((d) => (
+                      <li key={d.column} className="flex items-center justify-between gap-3">
+                        <span>{d.label}</span>
+                        <button type="button" onClick={() => setPreview({ s3Key: d.s3Key, title: d.label })} className={PREVIEW_LINK}>
+                          Preview
+                        </button>
+                      </li>
+                    ))}
+                    {hasVideo && (
+                      <li className="flex items-center justify-between gap-3">
+                        <span>Intro video</span>
+                        {/* Staff have no video-url permission, so they only see that a video exists. */}
+                        {canOfferConnect && (
+                          <button type="button" onClick={() => setVideoTitle("Intro video")} className={PREVIEW_LINK}>
+                            Preview
+                          </button>
+                        )}
+                      </li>
+                    )}
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-4">
+              {reasons.length > 0 && (
+                <div className={CARD}>
+                  <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#5B6472]">Why we’re introducing you</h2>
+                  <ul className="flex flex-col gap-1">
+                    {reasons.map((reason) => (
+                      <li key={reason} className="flex gap-2 text-[13px]">
+                        <Icon name="check" size={13} className="mt-[3px] shrink-0 text-[#1F7A4D]" />
+                        <span>{reason}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className={CARD}>
+                <h2 className={SECTION_TITLE}>Verification</h2>
+                {checks.length > 0 ? (
+                  <ul className="flex flex-col gap-2.5">
+                    {checks.map((item) => (
+                      <li key={item.label} className="flex items-center gap-2.5 text-[13px]">
+                        <span
+                          aria-hidden="true"
+                          className={`grid size-5 shrink-0 place-items-center rounded-full ${
+                            item.verified ? "bg-[#1F7A4D] text-white" : "bg-[#FFF4E0] text-[#B26A00]"
+                          }`}
+                        >
+                          <Icon name={item.verified ? "check" : "schedule"} size={11} />
+                        </span>
+                        <span className="min-w-0 flex-1">{item.label}</span>
+                        <span className={`text-[11.5px] font-semibold ${item.verified ? "text-[#1F7A4D]" : "text-[#8A5300]"}`}>
+                          {item.verified ? "Verified" : "Not verified"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-[13px] text-[#5B6472]">Verification details are unavailable.</p>
+                )}
+              </div>
             </div>
           </div>
         </AsyncState>
       </div>
 
-      {/* ── Footer — Connect (user roles only; staff cannot send requests) ── */}
-      {canOfferConnect && !loading && !error && visibleFields.length > 0 && (
-        <div className="flex shrink-0 items-center justify-end gap-3 border-t border-outline-variant/20 bg-surface-container-lowest px-4 py-3 sm:px-6 sm:py-4 md:px-8">
-          <button
-            type="button"
-            disabled={!canConnect}
-            onClick={() => canConnect && setProposalOpen(true)}
-            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-6 font-bold text-on-primary transition-colors hover:bg-primary-dim disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <Icon name={connectButtonIcon(connectionStatus)} size={18} />
-            {connectButtonLabel(connectionStatus)}
-          </button>
-        </div>
-      )}
-
-      {canOfferConnect && fields && (
+      {canOfferConnect && profile && (
         <ProposalFormModal
           open={proposalOpen}
           onClose={() => setProposalOpen(false)}
-          recipient={{ id: userId, roleId, companyId, name, company, role: inferRole(visibleFields) }}
+          recipient={{ id: userId, roleId, companyId, name, company, role }}
           sender={sender}
           onSent={() => {
-            setConnectionStatus("PENDING");
             setProposalOpen(false);
+            load();
           }}
         />
       )}

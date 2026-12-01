@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Modal } from "@/components/modal/Modal";
 import { Input } from "@/components/ui/input";
 import { Loader } from "@/components/common/loader";
 import { ConnectionsList } from "@/components/dashboard/connections/ConnectionsList";
-import { ConnectionDetailDrawer } from "@/components/dashboard/connections/ConnectionDetailDrawer";
 import { DECLINE_REASONS, DEFAULT_DECLINE_REASON, tabFor, type ConnectionTab } from "@/lib/connections";
 import type { ConnectionRequest, ConnectionStatus } from "@/types/api.types";
 
@@ -29,13 +29,13 @@ interface ConnectionsScreenProps {
 
 /**
  * The whole Connections screen UI — Received / Sent / History tabs, a card per request
- * with inline Accept / Decline / Withdraw, and the detail drawer. Data-source agnostic:
+ * with inline Accept / Decline / Withdraw; a name opens that profile. Data-source agnostic:
  * both the live page and the demo page render this and only differ in how they load
  * data / run actions.
  */
 export function ConnectionsScreen({ requests, loading, error, onRetry, onAction, onView }: ConnectionsScreenProps) {
   const [tab, setTab] = useState<ConnectionTab>("received");
-  const [selected, setSelected] = useState<ConnectionRequest | null>(null);
+  const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [declining, setDeclining] = useState<ConnectionRequest | null>(null);
   const [reason, setReason] = useState<string>(DEFAULT_DECLINE_REASON);
@@ -49,21 +49,13 @@ export function ConnectionsScreen({ requests, loading, error, onRetry, onAction,
     return g;
   }, [requests]);
 
-  // Open the detail drawer; if it's a received, still-pending request, mark it Viewed
-  // (read receipt) via the change-status API — optimistically in the drawer too.
+  // Open the other member's profile; a received, still-pending request is also marked
+  // Viewed (read receipt) via the change-status API.
   const openRequest = (r: ConnectionRequest) => {
-    if (r.direction === "received" && r.status === "PENDING") {
-      setSelected({ ...r, status: "VIEWED" });
-      void onView?.(r.id);
-    } else {
-      setSelected(r);
-    }
-  };
-
-  // Drawer action: close on success; errors keep it open (page toasts).
-  const handleDrawerAction = async (id: string, status: ConnectionStatus, why?: string) => {
-    await onAction(id, status, why);
-    setSelected(null);
+    if (r.direction === "received" && r.status === "PENDING") void onView?.(r.id);
+    if (!r.userId) return;
+    const query = new URLSearchParams({ roleId: String(r.roleId ?? ""), companyId: r.companyId ?? "" });
+    router.push(`/dashboard/profile/${r.userId}?${query}`);
   };
 
   // Inline action: track busy state; errors are already toasted by the page.
@@ -146,9 +138,6 @@ export function ConnectionsScreen({ requests, loading, error, onRetry, onAction,
         error={error}
         onRetry={onRetry}
       />
-
-      {/* Detail + actions */}
-      <ConnectionDetailDrawer request={selected} onClose={() => setSelected(null)} onAction={handleDrawerAction} />
 
       {/* Decline — pick a reason (prototype's decline dialog) */}
       <Modal
