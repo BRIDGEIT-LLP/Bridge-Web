@@ -1140,6 +1140,12 @@ export type ConnectionDirection = "received" | "sent";
 /** One connection request as shown in the Connections screen (list + detail). */
 export interface ConnectionRequest {
   id: string;
+  /** Deal room opened when the request was accepted; null otherwise. */
+  dealRoomId?: string | null;
+  /** The other member's ids, used to open their profile page. */
+  userId?: string;
+  roleId?: number;
+  companyId?: string;
   direction: ConnectionDirection;
   name: string;
   company: string;
@@ -1148,6 +1154,8 @@ export interface ConnectionRequest {
   photoKey?: string | null;
   /** Counterparty's city (`user.city`); empty when not set. */
   city?: string;
+  /** Counterparty's company has passed KYC review (`company.is_kyc_verified`). */
+  isVerified?: boolean;
   /** Why the two profiles were matched (sender's match rationale); empty when none stored. */
   matchRationale?: string;
   /** Matching-engine compatibility (0–100) at the time the request was sent; null when none stored. */

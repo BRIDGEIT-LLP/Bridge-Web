@@ -19,7 +19,7 @@ import type { ConnectionRequest } from "@/types/api.types";
 import type { Role } from "@/lib/roles";
 
 /** Profile picture when there is one, else a round initials avatar in a name-hashed colour
- *  (prototype `.av`). Reused by the list and the detail drawer. */
+ *  (prototype `.av`). Reused by the list and the member profile page. */
 export function ConnectionAvatar({
   name,
   size = 40,
@@ -85,7 +85,7 @@ function EmptyState({ tab }: { tab: ConnectionTab }) {
 interface ConnectionsListProps {
   requests: ConnectionRequest[];
   tab: ConnectionTab;
-  /** Open the detail drawer. */
+  /** Open the other member's profile. */
   onSelect: (request: ConnectionRequest) => void;
   onAccept: (request: ConnectionRequest) => void;
   onDecline: (request: ConnectionRequest) => void;
@@ -100,7 +100,7 @@ interface ConnectionsListProps {
 /**
  * Stack of request cards laid out like the prototype's Requests page: one white card per
  * request (avatar + name/status + meta + fit score, the member's message, the "why we think
- * you should meet" box on pending received requests, and right-aligned actions).
+ * you should meet" box whenever a match reason is stored, and right-aligned actions).
  * Data source agnostic: the screen supplies the already tab-filtered requests and receives
  * callbacks.
  */
@@ -125,8 +125,9 @@ export function ConnectionsList({
           {requests.map((r) => {
             const actions = availableActions(r.direction, r.status);
             const busy = busyId === r.id;
+            const dealRoomId = r.status === "ACCEPTED" ? r.dealRoomId : null;
             const badge = requestBadge(r);
-            const reasons = r.direction === "received" && tab === "received" ? rationaleReasons(r.matchRationale).slice(0, 2) : [];
+            const reasons = rationaleReasons(r.matchRationale).slice(0, 2);
             const meta = [`${roleLabelFor(r.role)}${r.company ? `, ${r.company}` : ""}`, r.city].filter(Boolean).join(" · ");
 
             return (
@@ -138,6 +139,15 @@ export function ConnectionsList({
                       <button type="button" onClick={() => onSelect(r)} className="text-left hover:underline">
                         {r.name}
                       </button>
+                      {r.isVerified && (
+                        <span
+                          title="KYC verified by Bridge"
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#EAF1FC] px-2 py-0.5 font-body text-[11px] font-semibold leading-normal tracking-normal text-primary"
+                        >
+                          <Icon name="shield" size={12} />
+                          Verified
+                        </span>
+                      )}
                       {badge && (
                         <span
                           className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 font-body text-[11px] font-semibold leading-normal tracking-normal ${badge.className}`}
@@ -164,6 +174,10 @@ export function ConnectionsList({
 
                 {r.message && <p className="rounded-lg bg-[#F6F8FA] px-3 py-2.5 text-[12.5px]">“{r.message}”</p>}
 
+                {r.productServiceDetails && (
+                  <p className="text-[12.5px] text-[#5B6472]">Product / service: {r.productServiceDetails}</p>
+                )}
+
                 {r.direction === "received" && r.status === "DECLINED" && r.declineReason && (
                   <p className="text-[12.5px] text-[#5B6472]">Reason: {r.declineReason}</p>
                 )}
@@ -184,9 +198,14 @@ export function ConnectionsList({
                   </div>
                 )}
 
-                {actions.length > 0 && (
+                {(actions.length > 0 || dealRoomId) && (
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 flex-1" />
+                    {dealRoomId && (
+                      <Link href={`/dashboard/deal-room/${dealRoomId}`} className={BTN_SECONDARY}>
+                        Open deal room
+                      </Link>
+                    )}
                     {actions.includes("DECLINE") && (
                       <button type="button" disabled={busy} onClick={() => onDecline(r)} className={BTN_SECONDARY}>
                         Decline
