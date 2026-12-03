@@ -1154,6 +1154,8 @@ export interface ConnectionRequest {
   photoKey?: string | null;
   /** Counterparty's city (`user.city`); empty when not set. */
   city?: string;
+  /** Counterparty's `user.funds_raised` (startups only); empty when not set. */
+  fundsRaised?: string;
   /** Counterparty's company has passed KYC review (`company.is_kyc_verified`). */
   isVerified?: boolean;
   /** Why the two profiles were matched (sender's match rationale); empty when none stored. */

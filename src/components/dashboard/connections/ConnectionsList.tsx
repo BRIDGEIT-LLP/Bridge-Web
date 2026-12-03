@@ -82,6 +82,17 @@ function EmptyState({ tab }: { tab: ConnectionTab }) {
   );
 }
 
+/** Which detail blocks a request card shows, by status. A declined request shows only the
+ *  decline reason; an accepted one drops the message, product/service and match rationale; open ones show everything. */
+function detailsFor(status: ConnectionRequest["status"]) {
+  return {
+    message: status !== "ACCEPTED",
+    productService: status !== "DECLINED" && status !== "ACCEPTED",
+    declineReason: status === "DECLINED",
+    whyMeet: status !== "DECLINED" && status !== "ACCEPTED",
+  };
+}
+
 interface ConnectionsListProps {
   requests: ConnectionRequest[];
   tab: ConnectionTab;
@@ -127,7 +138,8 @@ export function ConnectionsList({
             const busy = busyId === r.id;
             const dealRoomId = r.status === "ACCEPTED" ? r.dealRoomId : null;
             const badge = requestBadge(r);
-            const reasons = rationaleReasons(r.matchRationale).slice(0, 2);
+            const show = detailsFor(r.status);
+            const reasons = show.whyMeet ? rationaleReasons(r.matchRationale).slice(0, 2) : [];
             const meta = [`${roleLabelFor(r.role)}${r.company ? `, ${r.company}` : ""}`, r.city].filter(Boolean).join(" · ");
 
             return (
@@ -172,13 +184,17 @@ export function ConnectionsList({
                   )}
                 </div>
 
-                {r.message && <p className="rounded-lg bg-[#F6F8FA] px-3 py-2.5 text-[12.5px]">“{r.message}”</p>}
+                {show.message && r.message && <p className="rounded-lg bg-[#F6F8FA] px-3 py-2.5 text-[12.5px]">“{r.message}”</p>}
 
-                {r.productServiceDetails && (
+                {r.role === "startup" && r.fundsRaised && (
+                  <p className="text-[12.5px] text-[#5B6472]">Funding raised so far: {r.fundsRaised}</p>
+                )}
+
+                {show.productService && r.productServiceDetails && (
                   <p className="text-[12.5px] text-[#5B6472]">Product / service: {r.productServiceDetails}</p>
                 )}
 
-                {r.direction === "received" && r.status === "DECLINED" && r.declineReason && (
+                {show.declineReason && r.declineReason && (
                   <p className="text-[12.5px] text-[#5B6472]">Reason: {r.declineReason}</p>
                 )}
 
