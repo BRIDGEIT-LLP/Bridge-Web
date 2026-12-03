@@ -54,7 +54,7 @@ export function ConnectionsScreen({ requests, loading, error, onRetry, onAction,
   const openRequest = (r: ConnectionRequest) => {
     if (r.direction === "received" && r.status === "PENDING") void onView?.(r.id);
     if (!r.userId) return;
-    const query = new URLSearchParams({ roleId: String(r.roleId ?? ""), companyId: r.companyId ?? "" });
+    const query = new URLSearchParams({ roleId: String(r.roleId ?? ""), companyId: r.companyId ?? "", from: "requests" });
     router.push(`/dashboard/profile/${r.userId}?${query}`);
   };
 

@@ -148,7 +148,7 @@ export function FoundersEditor({
 }
 
 /** Read-only name + LinkedIn URL list used on My Profile and the public profile. */
-export function FoundersList({ founders }: { founders: Founder[] }) {
+export function FoundersList({ founders, showLinks = true }: { founders: Founder[]; showLinks?: boolean }) {
   if (founders.length === 0) {
     return <span className="text-sm text-outline-variant">—</span>;
   }
@@ -157,7 +157,7 @@ export function FoundersList({ founders }: { founders: Founder[] }) {
       {founders.map((f, i) => (
         <div key={`${f.name || "founder"}-${i}`} className="flex flex-col gap-0.5 text-sm">
           <span className="font-medium text-on-surface">{f.name || "—"}</span>
-          {f.url ? (
+          {showLinks && f.url ? (
             <a
               href={f.url}
               target="_blank"
