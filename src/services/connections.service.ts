@@ -49,6 +49,7 @@ export interface RawConnection {
   requester_company_name?: string;
   requester_profile_photo?: string | null;
   requester_city?: string | null;
+  requester_funds_raised?: string | null;
   requester_user_id?: string;
   requester_role_id?: number;
   requester_company_id?: string;
@@ -59,6 +60,7 @@ export interface RawConnection {
   recipient_company_name?: string;
   recipient_profile_photo?: string | null;
   recipient_city?: string | null;
+  recipient_funds_raised?: string | null;
   recipient_user_id?: string;
   recipient_role_id?: number;
   recipient_company_id?: string;
@@ -79,6 +81,7 @@ export function toConnectionRequest(raw: RawConnection, direction: ConnectionDir
           company: raw.recipient_company_name,
           photoKey: raw.recipient_profile_photo,
           city: raw.recipient_city,
+          fundsRaised: raw.recipient_funds_raised,
           userId: raw.recipient_user_id,
           roleId: raw.recipient_role_id,
           companyId: raw.recipient_company_id,
@@ -91,6 +94,7 @@ export function toConnectionRequest(raw: RawConnection, direction: ConnectionDir
           company: raw.requester_company_name,
           photoKey: raw.requester_profile_photo,
           city: raw.requester_city,
+          fundsRaised: raw.requester_funds_raised,
           userId: raw.requester_user_id,
           roleId: raw.requester_role_id,
           companyId: raw.requester_company_id,
@@ -113,6 +117,7 @@ export function toConnectionRequest(raw: RawConnection, direction: ConnectionDir
     role: normalizeRole(other.role) ?? "startup",
     photoKey: other.photoKey,
     city: other.city ?? "",
+    fundsRaised: other.fundsRaised ?? "",
     isVerified: other.verified === true,
     intent,
     message: raw.connection_message ?? "",

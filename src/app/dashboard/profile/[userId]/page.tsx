@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { AsyncState } from "@/components/ui/AsyncState";
 import { Icon } from "@/components/ui/Icon";
 import { Loader } from "@/components/common/loader";
@@ -69,6 +69,14 @@ function rangeValue(fields: ProfileField[], min: string, max: string, currency?:
   return range && unit ? `${range} ${unit}` : range;
 }
 
+/** Designation shown for a member's role on their profile. */
+const PROFILE_ROLE_LABEL: Partial<Record<Role, string>> = {
+  startup: "Founder",
+  investor: "Investor",
+  b2b_enterprise: "Business owner",
+};
+const profileRoleLabel = (role: Role): string => PROFILE_ROLE_LABEL[role] ?? roleLabelFor(role);
+
 type Fact = [label: string, value: string];
 
 /** The role-specific rows of the Details card. */
@@ -80,6 +88,7 @@ function roleFacts(fields: ProfileField[], role: Role | null): Fact[] {
       ["Industry", v("startup_industry_sector")],
       ["Stage", v("funding_stage")],
       ["Raising", rangeValue(fields, "funding_ask_amt_min", "funding_ask_amt_max", "funding_currency")],
+      ["Funding raised so far", v("funds_raised")],
       ["Team", rangeValue(fields, "team_size_min", "team_size_max")],
     ];
   }
@@ -124,12 +133,6 @@ const DOCUMENTS: { column: string; label: string }[] = [
   { column: "incorporation_certificate", label: "Incorporation certificate" },
 ];
 
-/** Only ever link out over http(s); a bare domain gets https. */
-function externalUrl(raw: string): string {
-  if (!raw) return "";
-  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-}
-
 /* Prototype `.card`, `.section-title`, `.btn`, `.tag`. */
 const CARD = "flex min-w-0 flex-col gap-[14px] rounded-[14px] border border-[#E3E8EE] bg-white p-5";
 const SECTION_TITLE = "font-headline text-base font-bold tracking-[-0.01em] text-[#1A1F2B]";
@@ -148,13 +151,14 @@ const PREVIEW_LINK = "text-[13px] font-semibold text-primary hover:underline";
  * `useSearchParams` requires a Suspense boundary — see UserProfilePage below.
  */
 function UserProfilePageContent() {
-  const router = useRouter();
   const { role: viewerRole } = useAuth();
   const params = useParams<{ userId: string }>();
   const searchParams = useSearchParams();
   const roleId = Number(searchParams.get("roleId"));
   const companyId = searchParams.get("companyId") ?? undefined;
   const userId = params.userId;
+  /** Opened from the Requests list — documents and video previews are not offered there. */
+  const fromRequests = searchParams.get("from") === "requests";
   const canOfferConnect = !isStaffRole(viewerRole);
 
   const [profile, setProfile] = useState<ViewedUserProfile | null>(null);
@@ -198,7 +202,7 @@ function UserProfilePageContent() {
   const role = inferRole(fields);
   const v = (column: string) => displayValue(fields, column);
   const city = v("city");
-  const meta = [[role ? roleLabelFor(role) : "", company].filter(Boolean).join(", "), city].filter(Boolean).join(" · ");
+  const meta = [[role ? profileRoleLabel(role) : "", company].filter(Boolean).join(", "), city].filter(Boolean).join(" · ");
   const sectors = displayValues(fields, "primary_sector");
   const about = v("short_bio") || v("business_description");
   const needsColumn = role ? NEEDS_COLUMN[role] : undefined;
@@ -217,11 +221,6 @@ function UserProfilePageContent() {
     ...roleFacts(fields, role),
   ];
   const facts = allFacts.filter(([, value]) => value);
-  const allLinks: Fact[] = [
-    ["Website", externalUrl(fieldValue(fields, "company_website_url"))],
-    ["LinkedIn", externalUrl(fieldValue(fields, "linkedin_profile_url"))],
-  ];
-  const links = allLinks.filter(([, url]) => url);
   const email = fieldValue(fields, "company_email");
   const phone = [fieldValue(fields, "country_code"), fieldValue(fields, "mobile_number")].filter(Boolean).join(" ");
 
@@ -244,10 +243,19 @@ function UserProfilePageContent() {
       ) : null;
     }
     if (canSendConnectionRequest(connectionStatus)) {
+      const reopened = connectionStatus === "DECLINED" || connectionStatus === "WITHDRAWN";
       return (
-        <button type="button" onClick={() => setProposalOpen(true)} className={BTN_PRIMARY}>
-          Request introduction
-        </button>
+        <>
+          {reopened && connection?.deal_room_id && (
+            <Link href={`/dashboard/deal-room/${connection.deal_room_id}`} className={BTN_SECONDARY}>
+              <Icon name="forum" size={16} />
+              Open deal room
+            </Link>
+          )}
+          <button type="button" onClick={() => setProposalOpen(true)} className={BTN_PRIMARY}>
+            {reopened ? "Mark interest" : "Request introduction"}
+          </button>
+        </>
       );
     }
     if (connection && !connection.is_requester) {
@@ -269,14 +277,12 @@ function UserProfilePageContent() {
   return (
     <div className="thin-scrollbar h-full overflow-y-auto">
       <div className="flex w-full max-w-[1180px] flex-col px-4 pb-10 pt-4 sm:px-8 sm:pt-5">
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="mb-4 inline-flex w-fit items-center gap-1.5 text-[13px] font-semibold text-[#5B6472] hover:text-[#1A1F2B]"
+        <Link
+          href="/dashboard/explore"
+          className="mb-1 w-fit text-xs font-semibold text-primary hover:underline"
         >
-          <Icon name="arrow_back" size={16} />
-          Back
-        </button>
+          Introductions
+        </Link>
 
         <AsyncState
           loading={loading}
@@ -306,7 +312,7 @@ function UserProfilePageContent() {
                     </h1>
                     <p className="text-[13px] text-[#5B6472]">{meta}</p>
                     <div className="flex flex-wrap gap-1.5">
-                      {role && <span className={TAG}>{roleLabelFor(role)}</span>}
+                      {role && <span className={TAG}>{profileRoleLabel(role)}</span>}
                       {sectors.map((sector) => (
                         <span key={sector} className={TAG}>
                           {sector}
@@ -350,16 +356,6 @@ function UserProfilePageContent() {
                       <dd className="break-words font-medium">{value}</dd>
                     </div>
                   ))}
-                  {links.map(([label, url]) => (
-                    <div key={label} className="contents">
-                      <dt className="text-[#5B6472]">{label}</dt>
-                      <dd className="break-all font-medium">
-                        <a href={url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                          {url}
-                        </a>
-                      </dd>
-                    </div>
-                  ))}
                   <dt className="text-[#5B6472]">Contact</dt>
                   <dd className="break-words font-medium">
                     {showContact ? (
@@ -377,11 +373,11 @@ function UserProfilePageContent() {
               {founders.length > 0 && (
                 <div className={CARD}>
                   <h2 className={SECTION_TITLE}>Founders</h2>
-                  <FoundersList founders={founders} />
+                  <FoundersList founders={founders} showLinks={false} />
                 </div>
               )}
 
-              {(documents.length > 0 || hasVideo) && (
+              {!fromRequests && (documents.length > 0 || hasVideo) && (
                 <div className={CARD}>
                   <h2 className={SECTION_TITLE}>Documents</h2>
                   <ul className="flex flex-col gap-2 text-[13px]">
