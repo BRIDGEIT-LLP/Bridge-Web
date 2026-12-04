@@ -64,6 +64,8 @@ export interface ViewedUserProfile {
   connection: ViewedConnection | null;
   /** The viewed company's verification checks. */
   verification: CompanyVerification | null;
+  /** Free-text "who vouched for you" the member gave at registration, if any. */
+  vouchedByName?: string | null;
 }
 
 export interface ViewedConnection {
@@ -90,6 +92,7 @@ interface RoleDetailsPayload {
   connection_status?: string | null;
   connection?: ViewedConnection | null;
   verification?: CompanyVerification | null;
+  vouched_by_name?: string | null;
 }
 
 export interface GetRoleDetailsResponse {
@@ -195,6 +198,7 @@ export async function getUserRoleDetails(params: {
     connectionStatus: parseConnectionStatus(payload?.connection_status ?? null),
     connection: payload?.connection ?? null,
     verification: payload?.verification ?? null,
+    vouchedByName: payload?.vouched_by_name ?? null,
   };
 }
 

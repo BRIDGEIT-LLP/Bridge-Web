@@ -268,6 +268,8 @@ export const API_ENDPOINTS = {
   //           read receipts PUT `${DEAL_ROOMS}/${id}/messages/read`.
   // The currently pending stage-update request for a room, if any (survives refresh —
   // request/respond themselves go over the socket, see useDealRoomSocket). GET.
+  // Merged timeline of stage changes, offers, term sheets, meetings and files. GET.
+  DEAL_ROOM_ACTIVITY: (id: string) => `${DEAL_ROOMS}/${id}/activity`,
   DEAL_ROOM_STAGE_REQUEST_PENDING: (id: string) => `${DEAL_ROOMS}/${id}/stage-request/pending`,
   // Funding Offer (Stage 2: Negotiation). Bridge-Server calls this "Deal Room Offer"
   // internally (table `deal_room_offer`) — Save Draft/Send/Accept/Reject/Counter all go
@@ -275,6 +277,8 @@ export const API_ENDPOINTS = {
   // two are reads only, mirroring the stage-request pattern.
   DEAL_ROOM_FUNDING_OFFER_CURRENT: (id: string) => `${DEAL_ROOMS}/${id}/offers/current`,
   // Every negotiation thread ever started in this room (all rounds, oldest → newest overall).
+  // The caller's own unsent funding-offer draft, or null. GET.
+  DEAL_ROOM_FUNDING_OFFER_DRAFT: (id: string) => `${DEAL_ROOMS}/${id}/offers/draft`,
   DEAL_ROOM_FUNDING_OFFER_ALL_THREADS: (id: string) => `${DEAL_ROOMS}/${id}/offers/all`,
   // B2B Term Sheet (Stage 2: Negotiation, B2B ↔ B2B only). Mirrors the Funding Offer
   // split: Save goes over the socket (update_term_sheet); these two are reads only,

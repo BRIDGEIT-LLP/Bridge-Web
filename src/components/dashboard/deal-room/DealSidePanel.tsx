@@ -4,24 +4,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Icon } from "@/components/ui/Icon";
-import { Modal } from "@/components/modal/Modal";
 import { Drawer } from "@/components/ui/Drawer";
 import { AsyncState } from "@/components/ui/AsyncState";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
-import { StatusPill } from "@/components/dashboard/kyc-status";
 import { CURRENCIES } from "@/lib/startup-profile-options";
 import { formatDateTime } from "@/lib/utils";
-import { SharedFilesDrawer } from "./SharedFilesDrawer";
+import { DocumentsTab } from "./DocumentsTab";
 import { ScheduleMeetingDrawer, type ScheduleMeetingFormValues } from "./ScheduleMeetingDrawer";
 import { MeetingsDrawer } from "./MeetingsDrawer";
 import { MeetingDetailsModal } from "./MeetingDetailsModal";
-import { FundingOfferDrawer } from "./FundingOfferDrawer";
-import { FundingOffersDrawer } from "./FundingOffersDrawer";
+import { FundingOfferModal } from "./FundingOfferModal";
+import { FundingOffersPanel } from "./FundingOffersPanel";
 import {
   fetchAllMeetings,
-  fetchCurrentFundingOffer,
   fetchCurrentTermSheet,
   fetchDealRoomFiles,
   fetchTermSheetHistory,
@@ -41,23 +38,8 @@ import type {
   TermSheetFormValues,
 } from "./types";
 import {
-  DEAL_STAGES,
-  DEAL_STAGE_ICONS,
-  FUNDING_OFFER_STATUS_META,
   relativeTime,
-  stageIndexFromValue,
 } from "./deal-room-meta";
-
-/** A file shared in the deal room (top-N preview, scoped to the current stage). */
-interface SharedFile {
-  id: string;
-  name: string;
-  size: string;
-  by: string;
-  icon: string;
-  /** Preview payload for opening the watermarked modal. */
-  preview: PreviewableFile;
-}
 
 /** Small reusable card shell for the side panel. */
 function PanelCard({
@@ -114,7 +96,7 @@ interface TermSheetDrawerProps {
  * Edit form for the collaborative B2B term sheet — reused by either party (no
  * propose/accept step, per the "shared editable form" decision). Local to
  * DealSidePanel rather than its own file: it's one more consumer of the same shared
- * primitives (`Drawer`/`Input`/`Select`/`Textarea`/react-hook-form) FundingOfferDrawer
+ * primitives (`Drawer`/`Input`/`Select`/`Textarea`/react-hook-form) the offer form
  * uses, and doesn't warrant a parallel file split for a single-form, single-card feature.
  */
 function TermSheetDrawer({ open, onClose, current, onConfirm }: TermSheetDrawerProps) {
@@ -290,7 +272,7 @@ interface TermSheetHistoryDrawerProps {
 /**
  * Every saved term sheet version, newest first, each with a diff summary against the
  * previous version ("View All"). Local to DealSidePanel for the same reason as
- * TermSheetDrawer above — reuses `Drawer`/`AsyncState` exactly as `FundingOffersDrawer`
+ * TermSheetDrawer above — reuses `Drawer`/`AsyncState`
  * does, just without a separate file, since a version row IS its own detail (a diff
  * line), unlike an offer row which opens into a bigger, actionable detail view.
  */
@@ -358,12 +340,16 @@ function TermSheetHistoryDrawer({ open, onClose, dealRoomId, refreshKey }: TermS
   );
 }
 
+export type DealPanelSection = "meetings" | "documents" | "offers";
+
 interface DealSidePanelProps {
   room: DealRoom;
   /** When the deal is closed the scheduling/actions are disabled. */
   closed: boolean;
-  /** True once the room is on the final pipeline stage — nothing further to request. */
-  isLastStage: boolean;
+  /** Which cards to render — the room page shows them in different places (meetings in
+   *  the conversation's side column, files in the Documents tab, offers/term sheet in
+   *  the Offers tab). Data for a section is only fetched while it is rendered. */
+  sections: DealPanelSection[];
   /** Bumped whenever a `meeting_scheduled` socket event lands (own or counterparty's),
    *  so the "Upcoming Meetings" preview refetches live. */
   meetingsRefreshKey?: number;
@@ -373,17 +359,13 @@ interface DealSidePanelProps {
   filesRefreshKey?: number;
   /** Open the watermarked preview modal for a shared file. */
   onPreview: (file: PreviewableFile) => void;
-  /** Ask the counterparty to move to the next stage (`request_stage_update` socket). */
-  onRequestNextStage: () => void;
-  /** Accept the counterparty's pending stage-update request. */
-  onAcceptStage: () => void;
-  /** Reject the counterparty's pending stage-update request. */
-  onRejectStage: () => void;
   /** Bumped whenever a funding_offer_created/_responded socket event lands, so the
    *  card's inline preview + any open detail modal refetch live (mirrors meetingsRefreshKey). */
   fundingOfferRefreshKey?: number;
   /** Send a brand-new funding offer (investor only). */
-  onSendFundingOffer: (values: FundingOfferFormValues) => void | Promise<void>;
+  onSendFundingOffer: (values: FundingOfferFormValues, draftId?: string) => void | Promise<void>;
+  /** Save the new offer as a private draft (investor only). */
+  onSaveFundingOfferDraft: (values: FundingOfferFormValues, draftId?: string) => void;
   /** Accept the given pending funding offer (recipient only). */
   onAcceptFundingOffer: (offerId: string) => void;
   /** Reject the given pending funding offer (recipient only). */
@@ -405,15 +387,13 @@ interface DealSidePanelProps {
 export function DealSidePanel({
   room,
   closed,
-  isLastStage,
+  sections,
   meetingsRefreshKey,
   filesRefreshKey,
   onPreview,
-  onRequestNextStage,
-  onAcceptStage,
-  onRejectStage,
   fundingOfferRefreshKey,
   onSendFundingOffer,
+  onSaveFundingOfferDraft,
   onAcceptFundingOffer,
   onRejectFundingOffer,
   onCounterFundingOffer,
@@ -425,64 +405,17 @@ export function DealSidePanel({
   // Funding Offer is a startup/investor-only concept; B2B Term Sheet is B2B-only — each
   // role only ever calls its own current-state endpoint, never the other's.
   const isB2BRoom = role === "b2b_enterprise" && cp.role === "b2b_enterprise";
-  const canCallFundingOfferApi = role === "startup" || role === "investor";
-  // Live stage name + icon — updates whenever room.stage changes (stage-update socket flow).
-  const stageLabel = DEAL_STAGES[room.stage] ?? DEAL_STAGES[0];
-  const stageIcon = DEAL_STAGE_ICONS[room.stage] ?? DEAL_STAGE_ICONS[0];
-  const pendingStageRequest = room.pendingStageRequest;
-  // Is the pending request mine (waiting on them) or theirs (I can accept/reject)?
-  const iRequestedStage = pendingStageRequest != null && pendingStageRequest.requestedByUserId === getCurrentUserId();
-
+  const showMeetings = sections.includes("meetings");
+  const showDocuments = sections.includes("documents");
+  const showOffers = sections.includes("offers");
   /** Every meeting in this room (GET /meetings). Shared with MeetingsDrawer; the inline
    *  card derives its "upcoming" subset from it. */
   const [meetings, setMeetings] = useState<ScheduledMeeting[]>([]);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [filesOpen, setFilesOpen] = useState(false);
   const [meetingsOpen, setMeetingsOpen] = useState(false);
   /** The meeting whose details modal is open; null = closed. Passed as a whole row (it
    *  came from the list we already have) so the modal needn't refetch it by id. */
   const [selectedMeeting, setSelectedMeeting] = useState<ScheduledMeeting | null>(null);
-  /** Confirmation modal for "Request Next Stage" — asks before firing the socket event. */
-  const [confirmStageOpen, setConfirmStageOpen] = useState(false);
-  /** Auto-opened for the RECIPIENT the moment a stage request arrives LIVE — reuses the
-   *  same modal element as the requester's confirm prompt (polymorphic by mode below). */
-  const [respondStageOpen, setRespondStageOpen] = useState(false);
-  /** Which pending-request id we've already auto-popped the modal for, so dismissing it
-   *  (or a re-render) doesn't reopen the same request. */
-  const autoShownRequestIdRef = useRef<string | null>(null);
-  /** Whether we've processed the first render's state. A request already pending on mount
-   *  came from the initial REST fetch (fetchPendingStageRequest), NOT a live socket
-   *  arrival — so we suppress its auto-popup, otherwise a days-old request would
-   *  re-interrupt the recipient on every page open/reload. Only requests that appear
-   *  AFTER mount (live via `stage_update_requested`) pop the modal. */
-  const stageInitializedRef = useRef(false);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- drives the auto-open modal
-    if (!pendingStageRequest) {
-      autoShownRequestIdRef.current = null;
-      setRespondStageOpen(false);
-      stageInitializedRef.current = true;
-      return;
-    }
-    if (!stageInitializedRef.current) {
-      // Already pending when the page loaded — mark it seen without popping the modal
-      // (the in-card Accept/Reject buttons still show it).
-      stageInitializedRef.current = true;
-      autoShownRequestIdRef.current = pendingStageRequest.id;
-      return;
-    }
-    if (!iRequestedStage && !closed && autoShownRequestIdRef.current !== pendingStageRequest.id) {
-      autoShownRequestIdRef.current = pendingStageRequest.id;
-      setRespondStageOpen(true);
-    }
-  }, [pendingStageRequest, iRequestedStage, closed]);
-
-  // One shared stage modal, two modes: "respond" (recipient acts on an incoming request)
-  // takes priority over "confirm" (I'm about to send my own request).
-  const stageModalMode = respondStageOpen ? "respond" : confirmStageOpen ? "confirm" : null;
-  const requestedStageLabel = DEAL_STAGES[stageIndexFromValue(pendingStageRequest?.requestedStage)] ?? "the next stage";
-
   /**
    * ONE fetch of every meeting in this room, owned here. `GET /meetings` is a superset
    * of `GET /meetings/upcoming`, so the inline preview below derives "upcoming" from it
@@ -496,6 +429,7 @@ export function DealSidePanel({
   const [meetingsLoadedAt, setMeetingsLoadedAt] = useState(0);
 
   const loadMeetings = useCallback(() => {
+    if (!showMeetings) return;
     setMeetingsLoading(true);
     setMeetingsError(null);
     fetchAllMeetings(room.id)
@@ -507,7 +441,7 @@ export function DealSidePanel({
         setMeetingsError((err as ApiError).message ?? "Couldn't load meetings.");
       })
       .finally(() => setMeetingsLoading(false));
-  }, [room.id]);
+  }, [room.id, showMeetings]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- state lives in loadMeetings()
@@ -550,6 +484,7 @@ export function DealSidePanel({
   const [filesError, setFilesError] = useState<string | null>(null);
 
   const loadFiles = useCallback(() => {
+    if (!showDocuments) return;
     setFilesLoading(true);
     setFilesError(null);
     fetchDealRoomFiles(room.id)
@@ -559,7 +494,7 @@ export function DealSidePanel({
         setFilesError((err as ApiError).message ?? "Couldn't load the shared files.");
       })
       .finally(() => setFilesLoading(false));
-  }, [room.id]);
+  }, [room.id, showDocuments]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- state lives in loadFiles()
@@ -568,24 +503,6 @@ export function DealSidePanel({
     // file attachment (mine or the counterparty's) bumps it so this refetches live,
     // without polling — mirrors the meetingsRefreshKey pattern above.
   }, [loadFiles, filesRefreshKey]);
-
-  const stageFiles = useMemo(
-    () => allFiles.filter((f) => stageIndexFromValue(f.stage) === room.stage),
-    [allFiles, room.stage],
-  );
-
-  const files = useMemo<SharedFile[]>(
-    () =>
-      stageFiles.map((f) => ({
-        id: f.messageId,
-        name: f.name,
-        size: `${(f.size / 1024).toFixed(0)} KB`,
-        by: f.by,
-        icon: f.kind === "image" ? "image" : "description",
-        preview: { name: f.name, s3Key: f.s3Key, mimeType: f.mimeType, downloadAllowed: f.downloadAllowed },
-      })),
-    [stageFiles],
-  );
 
   const handleScheduleMeeting = async (values: ScheduleMeetingFormValues) => {
     try {
@@ -606,30 +523,15 @@ export function DealSidePanel({
     }
   };
 
-  // Funding Offer card — visible only to startup/investor roles. Loaded from the
-  // (placeholder) files API and refetched whenever a funding_offer_* socket event
-  // bumps fundingOfferRefreshKey, mirroring the Upcoming Meetings pattern above.
-  const [currentOffer, setCurrentOffer] = useState<DealFundingOffer | null>(null);
+  // Funding offers (startup/investor): the list/threads live in FundingOffersPanel, which
+  // fetches and refreshes itself. This component only owns the create/counter FORM state.
   const [offerDrawerOpen, setOfferDrawerOpen] = useState(false);
   const [offerDrawerMode, setOfferDrawerMode] = useState<"create" | "counter">("create");
-  const [offersListOpen, setOffersListOpen] = useState(false);
-  /** Which entry point opened the drawer: the preview card ("current" only) vs the
-   *  "View All" button (full negotiation history too). */
-  const [offersDrawerView, setOffersDrawerView] = useState<"current" | "all">("current");
-  /** Snapshot of the offer being countered — set from the offers drawer's Counter
-   *  button so FundingOfferDrawer (the create/counter form) has it to prefill. */
+  /** Snapshot of the offer being countered — set from the thread card's Counter button so
+   *  FundingOfferModal (the create/counter form) has it to prefill. */
+  /** Saved draft handed to the form so "Edit draft" prefills without a second fetch. */
+  const [draftToEdit, setDraftToEdit] = useState<DealFundingOffer | null>(null);
   const [offerToCounter, setOfferToCounter] = useState<DealFundingOffer | null>(null);
-
-  const loadCurrentOffer = useCallback(() => {
-    if (!canCallFundingOfferApi) return;
-    fetchCurrentFundingOffer(room.id)
-      .then(setCurrentOffer)
-      .catch(() => setCurrentOffer(null));
-  }, [room.id, canCallFundingOfferApi]);
-
-  useEffect(() => {
-    loadCurrentOffer();
-  }, [loadCurrentOffer, fundingOfferRefreshKey]);
 
   // Funding offers are a Negotiation-stage activity: the card shows from Negotiation on
   // (view-only afterwards), but offers can only be created/actioned WHILE in Negotiation —
@@ -637,7 +539,6 @@ export function DealSidePanel({
   // B2B term-sheet gating above.
   const canShowFundingOffer = (role === "startup" || role === "investor") && room.stage >= 1;
   const canEditFundingOffer = canShowFundingOffer && room.stage === 1;
-  const offerPending = !!currentOffer && currentOffer.status === "Pending";
 
   // B2B Term Sheet card — visible only to b2b_enterprise. Same load/refresh-key
   // pattern as Funding Offer above.
@@ -646,11 +547,11 @@ export function DealSidePanel({
   const [termSheetHistoryOpen, setTermSheetHistoryOpen] = useState(false);
 
   const loadTermSheet = useCallback(() => {
-    if (!isB2BRoom) return;
+    if (!isB2BRoom || !showOffers) return;
     fetchCurrentTermSheet(room.id)
       .then(setTermSheet)
       .catch(() => setTermSheet(null));
-  }, [room.id, isB2BRoom]);
+  }, [room.id, isB2BRoom, showOffers]);
 
   useEffect(() => {
     loadTermSheet();
@@ -666,6 +567,7 @@ export function DealSidePanel({
     <>
       <div className="flex flex-col gap-4">
         {/* ---- Upcoming Meetings ---- */}
+        {showMeetings && (
         <PanelCard
           icon="event"
           title="Upcoming Meetings"
@@ -711,159 +613,60 @@ export function DealSidePanel({
             Schedule Meeting
           </button>
         </PanelCard>
+        )}
 
-        {/* ---- Shared Files ---- */}
-        <PanelCard
-          icon={stageIcon}
-          title={stageLabel}
-          action={
-            <div className="flex items-center gap-1.5">
-              <span className="rounded-full bg-secondary-container px-2 py-0.5 text-[10px] font-bold text-on-surface-variant">
-                {files.length}
-              </span>
-              <button
-                type="button"
-                onClick={() => setFilesOpen(true)}
-                className="rounded-full bg-secondary-container px-2 py-0.5 text-[10px] font-bold text-on-surface-variant transition-colors hover:bg-secondary-container/70"
-              >
-                View All
-              </button>
-            </div>
-          }
-        >
-          {files.length === 0 ? (
-            <p className="py-2 text-xs text-on-surface-variant">No files shared yet.</p>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {files.slice(0, 2).map((f) => (
-                <li key={f.id}>
-                  <button
-                    type="button"
-                    onClick={() => onPreview(f.preview)}
-                    className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-surface-container-low"
-                  >
-                    <Icon name={f.icon} size={22} className="shrink-0 text-primary" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold text-on-surface">{f.name}</span>
-                      <span className="block truncate text-[11px] text-on-surface-variant">
-                        {f.size} · {f.by}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {pendingStageRequest && !iRequestedStage ? (
-            // Their request is pending — I can accept or reject it.
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={onRejectStage}
-                disabled={closed}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-outline-variant/50 py-2 text-xs font-bold text-on-surface-variant transition-colors hover:border-error/50 hover:text-error disabled:opacity-50"
-              >
-                <Icon name="close" size={16} />
-                Reject
-              </button>
-              <button
-                type="button"
-                onClick={onAcceptStage}
-                disabled={closed}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg cta-gradient py-2 text-xs font-bold text-on-primary disabled:opacity-50"
-              >
-                <Icon name="check" size={16} />
-                Accept
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmStageOpen(true)}
-              disabled={closed || isLastStage || iRequestedStage}
-              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-outline-variant/50 py-2 text-xs font-bold text-on-surface-variant transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-50"
-            >
-              {iRequestedStage ? "Request Pending…" : "Request Next Stage"}
-              <Icon name="arrow_forward" size={16} />
-            </button>
-          )}
-        </PanelCard>
+        {/* ---- Documents: the vault + files shared in the conversation ---- */}
+        {showDocuments && (
+          <DocumentsTab
+            files={allFiles}
+            loading={filesLoading}
+            error={filesError}
+            onRetry={loadFiles}
+            currentStage={room.stage}
+            onPreview={onPreview}
+          />
+        )}
 
         {/* ---- Funding Offer (Stage 2: Negotiation) — startup/investor only ---- */}
-        {canShowFundingOffer && (
-          <PanelCard
-            icon="handshake"
-            title="Funding Offer"
-            action={
-              <button
-                type="button"
-                onClick={() => {
-                  setOffersDrawerView("all");
-                  setOffersListOpen(true);
-                }}
-                className="rounded-full bg-secondary-container px-2 py-0.5 text-[10px] font-bold text-on-surface-variant transition-colors hover:bg-secondary-container/70"
-              >
-                View All
-              </button>
+        {showOffers && canShowFundingOffer && (
+          <FundingOffersPanel
+            dealRoomId={room.id}
+            counterpartyName={cp.name}
+            counterpartyCompany={cp.company}
+            closed={closed}
+            locked={!canEditFundingOffer}
+            refreshKey={fundingOfferRefreshKey}
+            onMakeOffer={(draft) => {
+              setDraftToEdit(draft ?? null);
+              setOfferDrawerMode("create");
+              setOfferDrawerOpen(true);
+            }}
+            onSendDraft={(d) =>
+              onSendFundingOffer(
+                {
+                  amount: String(Math.round(d.amount)),
+                  currency: d.currency,
+                  equityPercent: String(d.equityPercent),
+                  valuationType: d.valuationType,
+                  validUntil: d.validUntil.slice(0, 10),
+                  terms: d.terms ?? "",
+                  notes: d.notes ?? "",
+                },
+                d.id,
+              )
             }
-          >
-            {!currentOffer ? (
-              <p className="py-2 text-xs text-on-surface-variant">No funding offer yet.</p>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setOffersDrawerView("current");
-                  setOffersListOpen(true);
-                }}
-                className="flex w-full items-center justify-between gap-2 rounded-lg p-2 text-left transition-colors hover:bg-surface-container-low"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-semibold text-on-surface">
-                    {currentOffer.currency} {currentOffer.amount.toLocaleString()} · {currentOffer.equityPercent}%
-                  </span>
-                </span>
-                <StatusPill {...FUNDING_OFFER_STATUS_META[currentOffer.status]} />
-              </button>
-            )}
-
-            {canEditFundingOffer ? (
-              <div className="group relative">
-                <button
-                  type="button"
-                  disabled={closed || role === "startup" || offerPending}
-                  onClick={() => {
-                    setOfferDrawerMode("create");
-                    setOfferDrawerOpen(true);
-                  }}
-                  className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-outline-variant/50 py-2 text-xs font-bold text-on-surface-variant transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-50"
-                >
-                  <Icon name="request_quote" size={16} />
-                  Request Offer
-                </button>
-                {role === "startup" && (
-                  <span
-                    role="tooltip"
-                    className="pointer-events-none absolute left-1/2 top-full z-20 mt-2 w-max max-w-[220px] -translate-x-1/2 scale-95 rounded-lg bg-surface-container-highest px-3 py-2 text-center text-xs font-medium text-on-surface opacity-0 shadow-lg transition-all duration-150 group-hover:scale-100 group-hover:opacity-100"
-                  >
-                    Only investors can send a funding offer.
-                  </span>
-                )}
-              </div>
-            ) : (
-              // Past Negotiation the offer is frozen for both parties — explain why the
-              // action is gone instead of silently omitting it (server-enforced too).
-              <p className="mt-3 flex items-center gap-2 rounded-lg bg-surface-container px-3 py-2 text-xs text-on-surface-variant">
-                <Icon name="lock" size={14} className="shrink-0" />
-                Locked — offers are only made during Negotiation.
-              </p>
-            )}
-          </PanelCard>
+            onAccept={onAcceptFundingOffer}
+            onReject={onRejectFundingOffer}
+            onCounter={(offer) => {
+              setOfferToCounter(offer);
+              setOfferDrawerMode("counter");
+              setOfferDrawerOpen(true);
+            }}
+          />
         )}
 
         {/* ---- B2B Term Sheet (Stage 2: Negotiation) — b2b_enterprise only ---- */}
-        {canShowTermSheet && (
+        {showOffers && canShowTermSheet && (
           <PanelCard
             icon="description"
             title="B2B Term Sheet"
@@ -926,93 +729,6 @@ export function DealSidePanel({
         )}
       </div>
 
-      {/* One reused modal: the requester's "confirm before requesting" prompt AND the
-          recipient's real-time Accept/Reject on an incoming request (mode-switched). */}
-      <Modal
-        open={stageModalMode !== null}
-        onClose={() => {
-          // ✕ / backdrop / Escape just dismiss — in "respond" mode the in-card
-          // Accept/Reject buttons remain as the fallback.
-          setConfirmStageOpen(false);
-          setRespondStageOpen(false);
-        }}
-        title={stageModalMode === "respond" ? "Stage Change Request" : "Move to Next Stage?"}
-        maxWidthClass="max-w-sm"
-        footer={
-          stageModalMode === "respond" ? (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  onRejectStage();
-                  setRespondStageOpen(false);
-                }}
-                disabled={closed}
-                className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-outline-variant/50 font-bold text-on-surface-variant transition-colors hover:border-error/50 hover:text-error disabled:opacity-50"
-              >
-                <Icon name="close" size={16} />
-                Reject
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onAcceptStage();
-                  setRespondStageOpen(false);
-                }}
-                disabled={closed}
-                className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl cta-gradient font-bold text-on-primary disabled:opacity-50"
-              >
-                <Icon name="check" size={16} />
-                Accept
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => setConfirmStageOpen(false)}
-                className="flex h-11 flex-1 items-center justify-center rounded-xl border border-outline-variant/50 font-bold text-on-surface-variant transition-colors hover:bg-surface-container"
-              >
-                No
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onRequestNextStage();
-                  setConfirmStageOpen(false);
-                }}
-                className="flex h-11 flex-1 items-center justify-center rounded-xl cta-gradient font-bold text-on-primary"
-              >
-                Yes
-              </button>
-            </>
-          )
-        }
-      >
-        {stageModalMode === "respond" ? (
-          <p className="text-sm text-on-surface-variant">
-            {cp.name} wants to move this deal to{" "}
-            <span className="font-semibold text-on-surface">{requestedStageLabel}</span>. Do you accept?
-          </p>
-        ) : (
-          <p className="text-sm text-on-surface-variant">
-            Do you want to request {cp.name} to move this deal to the next stage?
-          </p>
-        )}
-      </Modal>
-
-      {/* All shared files — rendered from the list this panel already fetched */}
-      <SharedFilesDrawer
-        open={filesOpen}
-        onClose={() => setFilesOpen(false)}
-        files={allFiles}
-        loading={filesLoading}
-        error={filesError}
-        onRetry={loadFiles}
-        currentStage={room.stage}
-        onPreview={onPreview}
-      />
-
       {/* Schedule Meeting drawer (right slide-in) */}
       <ScheduleMeetingDrawer open={scheduleOpen} onClose={() => setScheduleOpen(false)} onConfirm={handleScheduleMeeting} />
 
@@ -1046,43 +762,25 @@ export function DealSidePanel({
         }}
       />
 
-      {/* Create a new offer (investor) or submit a counter (founder, opened from the offers drawer) */}
-      <FundingOfferDrawer
+      {/* Create a new offer (investor) or submit a counter (recipient, opened from a thread card) */}
+      <FundingOfferModal
         open={offerDrawerOpen}
         onClose={() => setOfferDrawerOpen(false)}
         mode={offerDrawerMode}
+        dealRoomId={room.id}
         counterpartyName={cp.name}
+        counterpartyCompany={cp.company}
         sourceOffer={offerDrawerMode === "counter" ? offerToCounter : null}
-        onConfirm={async (values) => {
+        draft={offerDrawerMode === "create" ? draftToEdit : null}
+        onConfirm={async (values, draftId) => {
           if (offerDrawerMode === "counter" && offerToCounter) {
             await onCounterFundingOffer(offerToCounter.id, values);
           } else {
-            await onSendFundingOffer(values);
+            await onSendFundingOffer(values, draftId);
           }
           setOfferDrawerOpen(false);
         }}
-      />
-
-      {/* The current actionable offer (Accept/Reject/Counter, role-gated to the offer's
-          recipient) — plus the full negotiation history below it, only when opened via
-          "View All" (offersDrawerView). */}
-      <FundingOffersDrawer
-        open={offersListOpen}
-        onClose={() => setOffersListOpen(false)}
-        dealRoomId={room.id}
-        current={currentOffer}
-        refreshKey={fundingOfferRefreshKey}
-        closed={closed}
-        locked={!canEditFundingOffer}
-        view={offersDrawerView}
-        onAccept={(offerId) => onAcceptFundingOffer(offerId)}
-        onReject={(offerId) => onRejectFundingOffer(offerId)}
-        onCounter={(offer) => {
-          setOfferToCounter(offer);
-          setOfferDrawerMode("counter");
-          setOfferDrawerOpen(true);
-          setOffersListOpen(false);
-        }}
+        onSaveDraft={onSaveFundingOfferDraft}
       />
 
       {/* Edit the B2B term sheet — either party may open this */}

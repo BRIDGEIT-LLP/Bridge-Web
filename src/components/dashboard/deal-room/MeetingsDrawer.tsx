@@ -23,8 +23,7 @@ interface MeetingsDrawerProps {
 }
 
 /**
- * Right-side drawer listing EVERY meeting scheduled in this deal room, mirroring
- * `SharedFilesDrawer`. Presentational: `DealSidePanel` owns the single `GET /meetings`
+ * Right-side drawer listing EVERY meeting scheduled in this deal room. Presentational: `DealSidePanel` owns the single `GET /meetings`
  * call and derives its inline "upcoming" card from the same list, so opening this no
  * longer costs a request. Each row opens `MeetingDetailsModal` with the whole row.
  * Also surfaces "Schedule Meeting" in the footer since meetings (unlike files) are

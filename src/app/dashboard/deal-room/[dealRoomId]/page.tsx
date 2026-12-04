@@ -262,6 +262,13 @@ export default function DealRoomChatPage({ params }: { params: Promise<{ dealRoo
     else toast.error("Funding offer rejected.");
   }, []);
 
+  // The server acks my own draft save (to me only) — the modal closes straight away, so
+  // this toast is the confirmation.
+  const onFundingOfferDraftSaved = useCallback(() => {
+    setFundingOfferRefreshKey((k) => k + 1); // so the Offers tab shows the draft card
+    toast.success("Offer draft saved.");
+  }, []);
+
   // Either side saves an edit to the B2B term sheet (including my own, echoed back) —
   // bump a counter so the side panel's B2B Term Sheet card refetches live.
   const [termSheetRefreshKey, setTermSheetRefreshKey] = useState(0);
@@ -277,6 +284,7 @@ export default function DealRoomChatPage({ params }: { params: Promise<{ dealRoo
     requestNextStage,
     respondStageUpdate,
     createFundingOffer,
+    saveFundingOfferDraft,
     respondFundingOffer,
     counterFundingOffer,
     updateTermSheet,
@@ -291,6 +299,7 @@ export default function DealRoomChatPage({ params }: { params: Promise<{ dealRoo
     onMeetingScheduled,
     onFundingOfferCreated,
     onFundingOfferResponded,
+    onFundingOfferDraftSaved,
     onTermSheetUpdated,
   });
 
@@ -371,7 +380,10 @@ export default function DealRoomChatPage({ params }: { params: Promise<{ dealRoo
     ...(values.notes.trim() ? { notes: values.notes.trim() } : {}),
   });
 
-  const onSendFundingOffer = (values: FundingOfferFormValues) => createFundingOffer(fundingOfferPayload(values));
+  const onSendFundingOffer = (values: FundingOfferFormValues, draftId?: string) =>
+    createFundingOffer(fundingOfferPayload(values), draftId);
+  const onSaveFundingOfferDraft = (values: FundingOfferFormValues, draftId?: string) =>
+    saveFundingOfferDraft(fundingOfferPayload(values), draftId);
   const onAcceptFundingOffer = (offerId: string) => respondFundingOffer(offerId, "Accepted");
   const onRejectFundingOffer = (offerId: string) => respondFundingOffer(offerId, "Rejected");
   const onCounterFundingOffer = (offerId: string, values: FundingOfferFormValues) =>
@@ -405,6 +417,7 @@ export default function DealRoomChatPage({ params }: { params: Promise<{ dealRoo
       onRejectStage={onRejectStage}
       fundingOfferRefreshKey={fundingOfferRefreshKey}
       onSendFundingOffer={onSendFundingOffer}
+      onSaveFundingOfferDraft={onSaveFundingOfferDraft}
       onAcceptFundingOffer={onAcceptFundingOffer}
       onRejectFundingOffer={onRejectFundingOffer}
       onCounterFundingOffer={onCounterFundingOffer}
