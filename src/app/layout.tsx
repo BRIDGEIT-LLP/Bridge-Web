@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Inter, Manrope } from "next/font/google";
 import { Navbar } from "@/components/layout/navbar";
 import { OnboardingProvider } from "@/components/onboarding/OnboardingProvider";
@@ -44,6 +45,7 @@ export default function RootLayout({
           <OnboardingProvider>{children}</OnboardingProvider>
         </main>
         <Toaster position="top-right" richColors closeButton />
+        <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
       </body>
     </html>
   );

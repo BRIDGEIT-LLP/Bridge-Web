@@ -1308,50 +1308,95 @@ export interface FaqActionResponse {
 }
 
 /* ===========================================================================
- * Subscription Plans
- * GET  /api/v1/subscriptions/plans   — list active plans
- * POST /api/v1/subscriptions/select  — select a plan  { plan_id }
- * GET  /api/v1/subscriptions/my      — current user's active subscription
+ * Subscription Plans & Checkout
+ * GET  /api/v1/subscriptions/plans           — list active plans
+ * POST /api/v1/subscriptions/checkout/order  — create a Razorpay order  { plan_id }
+ * POST /api/v1/subscriptions/checkout/verify — verify payment & activate
+ * GET  /api/v1/subscriptions/my              — current user's active subscription
  * ======================================================================== */
- 
+
 /**
  * One plan row returned by GET /api/v1/subscriptions/plans.
- * valid_till_preview is computed server-side as today + validity_days (ISO date).
+ * billing_cycle and pricing are derived server-side from the plan's plan_code
+ * (a given plan row only has one of price_monthly/price_yearly set).
+ * valid_till_preview is computed server-side as today + validity_days.
  */
 export interface SubscriptionPlan {
   id: number;
   plan_name: string;
+  plan_code: string;
+  billing_cycle: "monthly" | "yearly";
   plan_benefits: string[];
   validity_days: number;
-  /** ISO date string (YYYY-MM-DD): what end_date would be if subscribed today. */
+  base_amount: number;
+  gst_percent: number;
+  gst_amount: number;
+  total_amount: number;
+  /** Human-readable date (dd MMM yyyy): what end_date would be if subscribed today. */
   valid_till_preview: string;
 }
- 
+
 /** Envelope returned by GET /api/v1/subscriptions/plans. */
 export interface SubscriptionPlansResponse {
   success?: boolean;
   message?: string;
   data?: SubscriptionPlan[];
 }
- 
-/** Payload for POST /api/v1/subscriptions/select. */
-export interface SelectPlanPayload {
+
+/** Payload for POST /api/v1/subscriptions/checkout/order. */
+export interface CreateCheckoutOrderPayload {
   plan_id: number;
+  /** Optional — redeems a referrer's "vouch" code (FRD §3.7) on this user's first checkout. */
+  referral_code?: string;
 }
- 
-/** Envelope returned by POST /api/v1/subscriptions/select. */
-export interface SelectPlanResponse {
+
+/** Data returned by POST /api/v1/subscriptions/checkout/order — everything Checkout.js needs. */
+export interface CreateCheckoutOrderData {
+  order_id: string;
+  amount: number;
+  currency: string;
+  key_id: string;
+  plan_name: string;
+  billing_cycle: "monthly" | "yearly";
+  base_amount: number;
+  gst_amount: number;
+  total_amount: number;
+  subscription_id: number;
+  transaction_id: number;
+}
+
+/** Envelope returned by POST /api/v1/subscriptions/checkout/order. */
+export interface CreateCheckoutOrderResponse {
   success?: boolean;
   message?: string;
-  data?: {
-    subscription_id: number;
-    plan_name: string;
-    start_date: string;
-    end_date: string;
-    status: "pending" | "active" | "expired" | "cancelled";
-  };
+  data?: CreateCheckoutOrderData;
 }
- 
+
+/** Payload for POST /api/v1/subscriptions/checkout/verify — the fields Razorpay's handler returns. */
+export interface VerifyCheckoutPaymentPayload {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+/** Data returned by POST /api/v1/subscriptions/checkout/verify. */
+export interface VerifyCheckoutPaymentData {
+  subscription_id: number;
+  status: "pending" | "active" | "expired" | "cancelled";
+  billing_cycle: "monthly" | "yearly";
+  start_date: string;
+  end_date: string;
+  transaction_id: number;
+  gateway_payment_id: string;
+}
+
+/** Envelope returned by POST /api/v1/subscriptions/checkout/verify. */
+export interface VerifyCheckoutPaymentResponse {
+  success?: boolean;
+  message?: string;
+  data?: VerifyCheckoutPaymentData;
+}
+
 /** Shape returned by GET /api/v1/subscriptions/my. */
 export interface UserSubscriptionData {
   subscription_id: number;
@@ -1360,14 +1405,144 @@ export interface UserSubscriptionData {
   plan_benefits: string[];
   start_date: string;
   end_date: string;
-  status: "pending" | "active" | "expired" | "cancelled";
+  status: "pending" | "trial" | "active" | "grace" | "suspended" | "expired" | "cancelled";
+  billing_cycle: "monthly" | "yearly";
+  auto_renew: boolean;
+  cancel_at_period_end: boolean;
+  failed_attempt_count: number;
+  /** Human-readable date (dd MMM yyyy), only set while status is 'grace'. */
+  grace_period_ends_at: string | null;
 }
- 
+
 /** Envelope returned by GET /api/v1/subscriptions/my. */
 export interface UserSubscriptionResponse {
   success?: boolean;
   message?: string;
   data?: UserSubscriptionData;
+}
+
+/* ===========================================================================
+ * Invoices & cancellation
+ * GET  /api/v1/subscriptions/invoices — payment history
+ * POST /api/v1/subscriptions/cancel   — stop auto-renewal at period end
+ * ======================================================================== */
+
+/** One row returned by GET /api/v1/subscriptions/invoices. */
+export interface SubscriptionInvoice {
+  transaction_id: number;
+  plan_name: string | null;
+  billing_cycle: "monthly" | "yearly";
+  amount: number;
+  currency: string;
+  status: "pending" | "success" | "failed" | "refunded";
+  payment_method: string | null;
+  /** Human-readable date (dd MMM yyyy), only set once paid. */
+  paid_at: string | null;
+  created_at: string;
+}
+
+/** Envelope returned by GET /api/v1/subscriptions/invoices. */
+export interface SubscriptionInvoicesResponse {
+  success?: boolean;
+  message?: string;
+  data?: SubscriptionInvoice[];
+}
+
+/** Data returned by POST /api/v1/subscriptions/cancel. */
+export interface CancelSubscriptionData {
+  subscription_id: number;
+  end_date: string;
+  cancel_at_period_end: boolean;
+}
+
+/** Envelope returned by POST /api/v1/subscriptions/cancel. */
+export interface CancelSubscriptionResponse {
+  success?: boolean;
+  message?: string;
+  data?: CancelSubscriptionData;
+}
+
+/* ===========================================================================
+ * Referral / "Vouch for someone" (FRD §3.7)
+ * GET /api/v1/subscriptions/referral
+ * ======================================================================== */
+
+export interface ReferredUser {
+  name: string;
+  organization_name: string | null;
+  status: "pending" | "applied";
+  /** Human-readable date (dd MMM yyyy), only set once the credit has applied. */
+  applied_at: string | null;
+}
+
+export interface ReferralOverviewData {
+  referral_code: string;
+  referred: ReferredUser[];
+}
+
+/** Envelope returned by GET /api/v1/subscriptions/referral. */
+export interface ReferralOverviewResponse {
+  success?: boolean;
+  message?: string;
+  data?: ReferralOverviewData;
+}
+
+/* ===========================================================================
+ * Admin subscription/revenue panel (FRD §12.6/§12.7, Phase 8)
+ * GET  /api/v1/admin/subscriptions
+ * GET  /api/v1/admin/subscriptions/revenue
+ * POST /api/v1/admin/subscriptions/activate
+ * POST /api/v1/admin/subscriptions/extend-trial
+ * GET  /api/v1/admin/subscriptions/referral-credits
+ * POST /api/v1/admin/subscriptions/referral-credits/:id/force-apply
+ * ======================================================================== */
+
+export interface AdminPlanOption {
+  id: number;
+  planName: string;
+  planCode: string;
+}
+
+export interface AdminSubscriptionListItem {
+  id: number;
+  userId: string;
+  userName: string | null;
+  organizationName: string | null;
+  email: string | null;
+  planName: string | null;
+  planCode: string | null;
+  status: "pending" | "trial" | "active" | "grace" | "suspended" | "expired" | "cancelled";
+  billingCycle: "monthly" | "yearly";
+  startDate: string;
+  endDate: string;
+  autoRenew: boolean;
+  failedAttemptCount: number;
+  createdAt: string;
+}
+
+export interface AdminRevenueSummary {
+  totalRevenue: number;
+  monthRevenue: number;
+  activeCount: number;
+  trialCount: number;
+  graceCount: number;
+  suspendedCount: number;
+  cancelledCount: number;
+  referralCreditsApplied: number;
+  referralCreditsPending: number;
+  paywallPromptsThisMonth: number;
+}
+
+export interface AdminReferralCreditListItem {
+  id: number;
+  referralCode: string;
+  referrerName: string | null;
+  referrerOrganization: string | null;
+  referredName: string | null;
+  referredOrganization: string | null;
+  status: "pending" | "applied";
+  appliedAt: string | null;
+  createdAt: string;
 }
 
 export interface MatchingEngineConnectionBreakdown {

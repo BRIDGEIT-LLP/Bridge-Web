@@ -10,6 +10,10 @@ import type {
   AdminUserDetail,
   AdminUserListItem,
   AdminUserListResponse,
+  AdminPlanOption,
+  AdminSubscriptionListItem,
+  AdminRevenueSummary,
+  AdminReferralCreditListItem,
   CreateAdminPayload,
   KycDocument,
   KycDocumentSide,
@@ -758,4 +762,115 @@ export async function fetchMatchingEngineStats(): Promise<MatchingEngineStats> {
     API_ENDPOINTS.ADMIN_MATCHING_ENGINE_STATS,
   );
   return data.data;
+}
+
+/* ===========================================================================
+ * Admin subscription/revenue panel (FRD §12.6/§12.7, Phase 8)
+ * ======================================================================== */
+
+export async function fetchAdminSubscriptionPlans(): Promise<AdminPlanOption[]> {
+  const { data } = await api.get(API_ENDPOINTS.ADMIN_SUBSCRIPTION_PLANS);
+  const rows = ((data?.data ?? []) as Record<string, unknown>[]) ?? [];
+  return rows.map((raw) => ({
+    id: Number(raw.id),
+    planName: String(raw.plan_name ?? ""),
+    planCode: String(raw.plan_code ?? ""),
+  }));
+}
+
+function toAdminSubscriptionListItem(raw: Record<string, unknown>): AdminSubscriptionListItem {
+  return {
+    id: Number(raw.id),
+    userId: String(raw.user_id ?? ""),
+    userName: (raw.user_name as string | null) ?? null,
+    organizationName: (raw.organization_name as string | null) ?? null,
+    email: (raw.email as string | null) ?? null,
+    planName: (raw.plan_name as string | null) ?? null,
+    planCode: (raw.plan_code as string | null) ?? null,
+    status: raw.status as AdminSubscriptionListItem["status"],
+    billingCycle: raw.billing_cycle as AdminSubscriptionListItem["billingCycle"],
+    startDate: String(raw.start_date ?? ""),
+    endDate: String(raw.end_date ?? ""),
+    autoRenew: Boolean(raw.auto_renew),
+    failedAttemptCount: Number(raw.failed_attempt_count ?? 0),
+    createdAt: String(raw.created_at ?? ""),
+  };
+}
+
+/** Every subscription in the system — no server-side pagination (same convention as fetchUsers). */
+export async function fetchAdminSubscriptions(): Promise<AdminSubscriptionListItem[]> {
+  const { data } = await api.get(API_ENDPOINTS.ADMIN_SUBSCRIPTIONS);
+  const rows = ((data?.data ?? []) as Record<string, unknown>[]) ?? [];
+  return rows.map(toAdminSubscriptionListItem);
+}
+
+export async function fetchAdminRevenueSummary(): Promise<AdminRevenueSummary> {
+  const { data } = await api.get(API_ENDPOINTS.ADMIN_SUBSCRIPTIONS_REVENUE);
+  const raw = (data?.data ?? {}) as Record<string, unknown>;
+  return {
+    totalRevenue: Number(raw.total_revenue ?? 0),
+    monthRevenue: Number(raw.month_revenue ?? 0),
+    activeCount: Number(raw.active_count ?? 0),
+    trialCount: Number(raw.trial_count ?? 0),
+    graceCount: Number(raw.grace_count ?? 0),
+    suspendedCount: Number(raw.suspended_count ?? 0),
+    cancelledCount: Number(raw.cancelled_count ?? 0),
+    referralCreditsApplied: Number(raw.referral_credits_applied ?? 0),
+    referralCreditsPending: Number(raw.referral_credits_pending ?? 0),
+    paywallPromptsThisMonth: Number(raw.paywall_prompts_this_month ?? 0),
+  };
+}
+
+/** Manually activates a subscription with no payment (promo/pilot accounts). Mandatory reason. */
+export async function activateSubscriptionAsAdmin(payload: {
+  userId: string;
+  planId: number;
+  reason: string;
+}): Promise<void> {
+  await api.post(API_ENDPOINTS.ADMIN_SUBSCRIPTIONS_ACTIVATE, {
+    userId: payload.userId,
+    planId: payload.planId,
+    reason: payload.reason,
+  });
+}
+
+/** Creates or extends a trial subscription for a user. Mandatory reason. */
+export async function extendTrialAsAdmin(payload: {
+  userId: string;
+  planId: number;
+  days: number;
+  reason: string;
+}): Promise<void> {
+  await api.post(API_ENDPOINTS.ADMIN_SUBSCRIPTIONS_EXTEND_TRIAL, {
+    userId: payload.userId,
+    planId: payload.planId,
+    days: payload.days,
+    reason: payload.reason,
+  });
+}
+
+function toAdminReferralCreditListItem(raw: Record<string, unknown>): AdminReferralCreditListItem {
+  return {
+    id: Number(raw.id),
+    referralCode: String(raw.referral_code ?? ""),
+    referrerName: (raw.referrer_name as string | null) ?? null,
+    referrerOrganization: (raw.referrer_organization as string | null) ?? null,
+    referredName: (raw.referred_name as string | null) ?? null,
+    referredOrganization: (raw.referred_organization as string | null) ?? null,
+    status: raw.status as AdminReferralCreditListItem["status"],
+    appliedAt: (raw.applied_at as string | null) ?? null,
+    createdAt: String(raw.created_at ?? ""),
+  };
+}
+
+export async function fetchAdminReferralCredits(): Promise<AdminReferralCreditListItem[]> {
+  const { data } = await api.get(API_ENDPOINTS.ADMIN_SUBSCRIPTIONS_REFERRAL_CREDITS);
+  const rows = ((data?.data ?? []) as Record<string, unknown>[]) ?? [];
+  return rows.map(toAdminReferralCreditListItem);
+}
+
+/** Manually applies a pending referral credit (e.g. the referrer had no active
+ *  subscription when it would otherwise have applied). Mandatory reason. */
+export async function forceApplyReferralCredit(id: number, reason: string): Promise<void> {
+  await api.post(API_ENDPOINTS.ADMIN_SUBSCRIPTIONS_REFERRAL_CREDIT_FORCE_APPLY(id), { reason });
 }

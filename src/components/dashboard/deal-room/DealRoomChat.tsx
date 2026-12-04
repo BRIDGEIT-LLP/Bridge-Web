@@ -72,6 +72,14 @@ interface DealRoomChatProps {
   termSheetRefreshKey?: number;
   /** Save an edit to the B2B term sheet (either party). */
   onSaveTermSheet: (values: TermSheetFormValues) => void | Promise<void>;
+  /** Set when the current user's membership is 'grace' (payment failed, read-only lock,
+   *  FRD §3.4/S40) or 'suspended' (membership ended, FRD §3.9/S41) — renders the banner,
+   *  the "Read-only" badge, and swaps the composer for a locked bar. Omit/null when the
+   *  membership is unrestricted. */
+  membershipRestriction?: { status: "grace" | "suspended"; message: string } | null;
+  /** Re-opens checkout for the current plan — wired to the banner/composer's "Update
+   *  payment" (grace) or "Renew" (suspended) button. */
+  onUpdatePayment?: () => void;
 }
 
 
@@ -113,11 +121,14 @@ export function DealRoomChat({
   onCounterFundingOffer,
   termSheetRefreshKey,
   onSaveTermSheet,
+  membershipRestriction = null,
+  onUpdatePayment,
 }: DealRoomChatProps) {
   const router = useRouter();
   const { counterparty: cp } = room;
   const messages = room.messages;
   const closed = room.status === "CLOSED";
+  const readOnly = closed || !!membershipRestriction;
   const location = formatLocation(cp.state, cp.country);
 
   const [draft, setDraft] = useState("");
@@ -195,7 +206,7 @@ export function DealRoomChat({
   };
 
   const send = () => {
-    if (closed) return;
+    if (readOnly) return;
     const text = draft.trim();
     if (!text && !pending) return;
 
@@ -243,6 +254,31 @@ export function DealRoomChat({
     // ONLY the message thread scrolls — the header + stepper stay pinned. min-h-0 lets
     // the flex children shrink instead of overflowing the page.
     <div className="mx-auto flex h-full min-h-0 max-w-6xl flex-col gap-3 p-3 sm:p-4 md:gap-4 md:p-6">
+      {/* Membership read-only banner (S40 grace / S41 suspended) */}
+      {membershipRestriction && (
+        <div
+          className={`flex shrink-0 flex-col gap-3 rounded-xl border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between ${
+            membershipRestriction.status === "grace"
+              ? "border-red-200 bg-red-50 text-red-800"
+              : "border-amber-200 bg-amber-50 text-amber-800"
+          }`}
+        >
+          <span className="flex items-start gap-3">
+            <Icon name="warning" size={18} className="mt-0.5 shrink-0" />
+            <span>{membershipRestriction.message}</span>
+          </span>
+          {onUpdatePayment && (
+            <button
+              type="button"
+              onClick={onUpdatePayment}
+              className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-primary px-4 text-sm font-bold text-on-primary shadow-sm transition-opacity hover:opacity-90"
+            >
+              {membershipRestriction.status === "grace" ? "Update payment" : "Renew"}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Deal header */}
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <button
@@ -309,6 +345,12 @@ export function DealRoomChat({
             <span className="hidden sm:inline">{archived ? "Unarchive" : "Archive"}</span>
           </button>
 
+          {membershipRestriction && !closed && (
+            <span className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full bg-red-100 text-sm font-semibold text-red-700 sm:h-auto sm:w-auto sm:px-4 sm:py-2">
+              <Icon name="lock" size={16} />
+              <span className="hidden sm:inline">Read-only</span>
+            </span>
+          )}
           {closed ? (
             <span className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full bg-surface-container-high text-sm font-semibold text-on-surface-variant sm:h-auto sm:w-auto sm:px-4 sm:py-2">
               <Icon name="lock" size={16} />
@@ -423,11 +465,27 @@ export function DealRoomChat({
           <div ref={bottomRef} />
         </div>
 
-        {/* Composer — replaced by a notice once the room is closed */}
+        {/* Composer — replaced by a notice once the room is closed or membership-restricted */}
         {closed ? (
           <div className="flex shrink-0 items-center justify-center gap-2 border-t border-outline-variant/30 px-3 py-4 text-center text-xs text-on-surface-variant sm:px-4 sm:text-sm">
             <Icon name="lock" size={18} className="shrink-0" />
             This deal room is closed. You can no longer send or receive messages.
+          </div>
+        ) : membershipRestriction ? (
+          <div className="flex shrink-0 flex-col items-center justify-center gap-2 border-t border-outline-variant/30 px-3 py-4 text-center text-xs text-red-700 sm:flex-row sm:justify-between sm:px-4 sm:text-sm">
+            <span className="flex items-center gap-2">
+              <Icon name="lock" size={18} className="shrink-0" />
+              This room is read-only until your membership payment goes through.
+            </span>
+            {onUpdatePayment && (
+              <button
+                type="button"
+                onClick={onUpdatePayment}
+                className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-primary px-4 text-xs font-bold text-on-primary shadow-sm transition-opacity hover:opacity-90 sm:text-sm"
+              >
+                Update payment
+              </button>
+            )}
           </div>
         ) : (
           <div className="shrink-0 border-t border-outline-variant/30 p-3 md:p-4">

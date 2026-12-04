@@ -2,95 +2,65 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle, Loader2 } from "lucide-react";
-import {
-  getSubscriptionPlans,
-  selectSubscriptionPlan,
-  getUserSubscription,
-} from "@/services/subscription.service";
-import type { SubscriptionPlan, UserSubscriptionData } from "@/types/api.types";
-import type { ApiError } from "@/lib/axios";
+import { Icon } from "@/components/ui/Icon";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Input } from "@/components/ui/input";
+import { getSubscriptionPlans, getUserSubscription } from "@/services/subscription.service";
+import { payForSubscriptionPlan } from "@/lib/subscriptionCheckout";
+import type { SubscriptionPlan, UserSubscriptionData, VerifyCheckoutPaymentData } from "@/types/api.types";
+import { PaymentConfirmedScreen } from "./PaymentConfirmedScreen";
+import { MembershipScreen } from "./MembershipScreen";
 
+type PaymentMethod = "upi" | "card" | "netbanking";
 
-// ─── sub-components ───────────────────────────────────────────────────────────
+const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
+  { value: "upi", label: "UPI" },
+  { value: "card", label: "Card" },
+  { value: "netbanking", label: "Net banking" },
+];
+
+const formatInr = (amount: number) =>
+  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(
+    amount
+  );
+
+// ─── plan card ────────────────────────────────────────────────────────────────
 
 interface PlanCardProps {
   plan: SubscriptionPlan;
-  isCurrentPlan: boolean;
-  isLoading: boolean;
-  onSelect: (planId: number) => void;
+  selected: boolean;
+  savings: number | null;
+  onSelect: () => void;
 }
 
-function PlanCard({ plan, isCurrentPlan, isLoading, onSelect }: PlanCardProps) {
-  const isYearly = plan.validity_days >= 365;
+function PlanCard({ plan, selected, savings, onSelect }: PlanCardProps) {
+  const isYearly = plan.billing_cycle === "yearly";
 
   return (
-    <div
-      className={`relative flex flex-col rounded-2xl border p-6 transition-shadow
-        ${isCurrentPlan
-          ? "border-blue-600 bg-blue-50 shadow-md"
-          : "border-gray-200 bg-white hover:shadow-md"
-        }`}
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={`relative flex flex-1 flex-col rounded-2xl border p-5 text-left transition-all ${
+        selected
+          ? "border-primary bg-primary-container/40 ring-2 ring-primary/15"
+          : "border-outline-variant/30 bg-surface-container-low hover:border-outline-variant/60"
+      }`}
     >
-      {/* Badge for active plan */}
-      {isCurrentPlan && (
-        <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-blue-600 px-3 py-0.5 text-xs font-semibold text-white">
-          Current Plan
+      {isYearly && savings !== null && savings > 0 && (
+        <span className="absolute top-3 right-3 rounded-full bg-green-100 px-3 py-0.5 text-xs font-semibold text-green-700">
+          Save {formatInr(savings)}
         </span>
       )}
-
-      {/* Plan name */}
-      <h3 className="text-lg font-semibold text-gray-900">{plan.plan_name}</h3>
-
-      {/* Valid till preview */}
-      <p className="mt-1 text-sm text-gray-500">
-        Valid till&nbsp;
-        <span className="font-medium text-gray-700">
-          {plan.valid_till_preview}
-        </span>
+      <h3 className="font-headline text-base font-bold text-on-surface">
+        {isYearly ? "Annual" : "Monthly"}
+      </h3>
+      <p className="mt-2 text-2xl font-bold text-on-surface">{formatInr(plan.base_amount)}</p>
+      <p className="mt-1 text-sm text-on-surface-variant">
+        {isYearly ? "a year + GST, paid upfront." : "a month + GST. Cancel any time."}
       </p>
-
-      {/* Divider */}
-      <hr className="my-4 border-gray-200" />
-
-      {/* Benefits — one per row */}
-      <ul className="flex flex-1 flex-col gap-2">
-        {plan.plan_benefits.map((benefit, index) => (
-          <li key={index} className="flex items-start gap-2 text-sm text-gray-700">
-            <CheckCircle
-              size={16}
-              className="mt-0.5 shrink-0 text-blue-500"
-              aria-hidden="true"
-            />
-            <span>{benefit}</span>
-          </li>
-        ))}
-      </ul>
-
-      {/* CTA */}
-      <button
-        onClick={() => onSelect(plan.id)}
-        disabled={isCurrentPlan || isLoading}
-        className={`mt-6 flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium transition-colors
-          ${isCurrentPlan
-            ? "cursor-default bg-blue-100 text-blue-600"
-            : "bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
-          }`}
-      >
-        {isLoading ? (
-          <>
-            <Loader2 size={15} className="mr-2 animate-spin" />
-            Processing…
-          </>
-        ) : isCurrentPlan ? (
-          "Active"
-        ) : isYearly ? (
-          "Choose Yearly"
-        ) : (
-          "Choose Monthly"
-        )}
-      </button>
-    </div>
+    </button>
   );
 }
 
@@ -98,95 +68,237 @@ function PlanCard({ plan, isCurrentPlan, isLoading, onSelect }: PlanCardProps) {
 
 export function SubscriptionPlansScreen() {
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
-  const [currentSubscription, setCurrentSubscription] =
-    useState<UserSubscriptionData | null>(null);
-  const [fetchingPlans, setFetchingPlans] = useState(true);
-  const [selectingPlanId, setSelectingPlanId] = useState<number | null>(null);
+  const [currentSubscription, setCurrentSubscription] = useState<UserSubscriptionData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null);
+  const [method, setMethod] = useState<PaymentMethod>("upi");
+  const [upiId, setUpiId] = useState("");
+  const [gstin, setGstin] = useState("");
+  const [referralCode, setReferralCode] = useState("");
+  const [paying, setPaying] = useState(false);
+  const [confirmed, setConfirmed] = useState<VerifyCheckoutPaymentData | null>(null);
+  const [showPicker, setShowPicker] = useState(false);
 
-  // Load plans and current subscription in parallel on mount
+  const load = async () => {
+    try {
+      const [fetchedPlans, subscription] = await Promise.all([
+        getSubscriptionPlans(),
+        getUserSubscription(),
+      ]);
+      setPlans(fetchedPlans);
+      setCurrentSubscription(subscription);
+      const defaultPlan = fetchedPlans.find((p) => p.billing_cycle === "monthly") ?? fetchedPlans[0];
+      if (defaultPlan) setSelectedPlanId(defaultPlan.id);
+    } catch {
+      toast.error("Failed to load membership plans. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const load = async () => {
-      try {
-        const [fetchedPlans, subscription] = await Promise.all([
-          getSubscriptionPlans(),
-          getUserSubscription(),
-        ]);
-        setPlans(fetchedPlans);
-        setCurrentSubscription(subscription);
-      } catch {
-        toast.error("Failed to load subscription plans. Please try again.");
-      } finally {
-        setFetchingPlans(false);
-      }
-    };
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSelectPlan = async (planId: number) => {
-    setSelectingPlanId(planId);
-    try {
-      const result = await selectSubscriptionPlan({ plan_id: planId });
-      if (result.success && result.data) {
-        toast.success(`${result.data.plan_name} activated successfully!`);
-        // Refresh the subscription state after selection
-        const updated = await getUserSubscription();
-        setCurrentSubscription(updated);
-      } else {
-        toast.error(result.message ?? "Failed to select plan. Please try again.");
-      }
-    } catch (err) {
-      const apiErr = err as ApiError;
-      toast.error(apiErr.message ?? "Failed to select plan. Please try again.");
-    } finally {
-      setSelectingPlanId(null);
-    }
+  const selectedPlan = plans.find((p) => p.id === selectedPlanId) ?? null;
+  const monthlyPlan = plans.find((p) => p.billing_cycle === "monthly");
+  const yearlyPlan = plans.find((p) => p.billing_cycle === "yearly");
+  const yearlySavings =
+    monthlyPlan && yearlyPlan ? monthlyPlan.base_amount * 12 - yearlyPlan.base_amount : null;
+
+  const payForPlan = async (planId: number) => {
+    setPaying(true);
+    await payForSubscriptionPlan(planId, {
+      prefill: method === "upi" && upiId ? { vpa: upiId } : {},
+      referralCode: referralCode.trim() || undefined,
+      onSuccess: (data) => setConfirmed(data),
+      onError: (message) => toast.error(message),
+      onSettled: () => setPaying(false),
+    });
+  };
+
+  const handlePay = () => {
+    if (!selectedPlan) return;
+    payForPlan(selectedPlan.id);
   };
 
   // ── render ────────────────────────────────────────────────────────────────
 
-  if (fetchingPlans) {
+  if (loading) {
     return (
       <div className="flex min-h-[300px] items-center justify-center">
-        <Loader2 size={28} className="animate-spin text-blue-600" />
+        <Icon name="progress_activity" size={28} className="animate-spin text-primary" />
       </div>
     );
   }
 
+  if (confirmed) {
+    return <PaymentConfirmedScreen confirmation={confirmed} />;
+  }
+
+  if (currentSubscription && !showPicker) {
+    return (
+      <MembershipScreen
+        subscription={currentSubscription}
+        onRefresh={() => {
+          setShowPicker(false);
+          load();
+        }}
+        onSwitchPlan={() => setShowPicker(true)}
+        onUpdatePayment={() => payForPlan(currentSubscription.plan_id)}
+        updatingPayment={paying}
+      />
+    );
+  }
+
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      {/* Header */}
-      <div className="mb-8 text-center">
-        <h1 className="text-2xl font-bold text-gray-900">Choose Your Plan</h1>
-        <p className="mt-2 text-sm text-gray-500">
-          Select the plan that fits your needs. You can switch at any time.
-        </p>
+    <div className="mx-auto max-w-5xl px-4 py-8">
+      <div className="mb-8">
+        <p className="text-sm font-medium text-primary">Membership</p>
+        <h1 className="font-headline text-2xl font-bold text-on-surface">Become a member</h1>
       </div>
 
-      {/* Current subscription banner */}
       {currentSubscription && (
         <div className="mb-6 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          <span className="font-medium">{currentSubscription.plan_name}</span>
-          {" "}is active until{" "}
+          <span className="font-medium">{currentSubscription.plan_name}</span> is active until{" "}
           <span className="font-medium">{currentSubscription.end_date}</span>.
         </div>
       )}
 
-      {/* Plan cards */}
       {plans.length === 0 ? (
-        <p className="text-center text-sm text-gray-500">
-          No subscription plans are currently available. Please check back later.
+        <p className="text-center text-sm text-on-surface-variant">
+          No membership plans are currently available. Please check back later.
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          {plans.map((plan) => (
-            <PlanCard
-              key={plan.id}
-              plan={plan}
-              isCurrentPlan={currentSubscription?.plan_id === plan.id}
-              isLoading={selectingPlanId === plan.id}
-              onSelect={handleSelectPlan}
-            />
-          ))}
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          {/* Left column: plan choice + payment method */}
+          <div className="flex flex-col gap-6 lg:col-span-2">
+            <Card padding="md">
+              <h2 className="mb-4 font-headline text-sm font-bold text-on-surface">Choose your plan</h2>
+              <div className="flex flex-col gap-4 sm:flex-row">
+                {plans.map((plan) => (
+                  <PlanCard
+                    key={plan.id}
+                    plan={plan}
+                    selected={selectedPlanId === plan.id}
+                    savings={yearlySavings}
+                    onSelect={() => setSelectedPlanId(plan.id)}
+                  />
+                ))}
+              </div>
+              <p className="mt-4 text-sm text-on-surface-variant">
+                Founding-member rate. The same for owners, founders and investors.
+              </p>
+            </Card>
+
+            <Card padding="md">
+              <h2 className="mb-4 font-headline text-sm font-bold text-on-surface">How you&apos;ll pay</h2>
+              <div className="mb-4 flex gap-2 rounded-xl bg-surface-container-low p-1">
+                {PAYMENT_METHODS.map((m) => (
+                  <button
+                    key={m.value}
+                    type="button"
+                    onClick={() => setMethod(m.value)}
+                    className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                      method === m.value
+                        ? "bg-surface-container-lowest text-on-surface shadow-sm"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+
+              {method === "upi" && (
+                <Input
+                  label="UPI ID"
+                  placeholder="name@okhdfc"
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value)}
+                />
+              )}
+              {method !== "upi" && (
+                <p className="text-sm text-on-surface-variant">
+                  You&apos;ll enter your {method === "card" ? "card" : "bank"} details securely in the
+                  next step.
+                </p>
+              )}
+
+              <div className="mt-4">
+                <Input
+                  label="GSTIN for the invoice"
+                  optional
+                  placeholder="27AABCU9603R1ZM"
+                  value={gstin}
+                  onChange={(e) => setGstin(e.target.value.toUpperCase())}
+                />
+                <p className="mt-1 px-1 text-xs text-on-surface-variant">
+                  Claim input tax credit on your membership.
+                </p>
+              </div>
+
+              <div className="mt-4">
+                <Input
+                  label="Referral code"
+                  optional
+                  placeholder="BRIDGE-NAME-123"
+                  value={referralCode}
+                  onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                />
+                <p className="mt-1 px-1 text-xs text-on-surface-variant">
+                  Were you vouched for? Enter their code and they&apos;ll get a free month.
+                </p>
+              </div>
+            </Card>
+          </div>
+
+          {/* Right column: order summary */}
+          <div>
+            <Card padding="md" className="sticky top-6">
+              <h2 className="mb-4 font-headline text-sm font-bold text-on-surface">Summary</h2>
+              {selectedPlan ? (
+                <>
+                  <div className="flex flex-col gap-2 text-sm">
+                    <div className="flex justify-between text-on-surface">
+                      <span>
+                        {selectedPlan.billing_cycle === "yearly" ? "Annual" : "Monthly"} membership
+                      </span>
+                      <span>{formatInr(selectedPlan.base_amount)}</span>
+                    </div>
+                    <div className="flex justify-between text-on-surface-variant">
+                      <span>GST ({selectedPlan.gst_percent}%)</span>
+                      <span>{formatInr(selectedPlan.gst_amount)}</span>
+                    </div>
+                  </div>
+                  <hr className="my-3 border-outline-variant/30" />
+                  <div className="flex justify-between font-bold text-on-surface">
+                    <span>Total today</span>
+                    <span>{formatInr(selectedPlan.total_amount)}</span>
+                  </div>
+                  <p className="mt-3 text-xs text-on-surface-variant">
+                    Renews {selectedPlan.billing_cycle === "yearly" ? "yearly" : "monthly"}. If a
+                    payment fails we retry after 24 and 48 hours before anything changes.
+                  </p>
+                  <Button
+                    fullWidth
+                    className="mt-4"
+                    leadingIcon="lock"
+                    disabled={paying}
+                    onClick={handlePay}
+                  >
+                    {paying ? "Processing…" : `Pay ${formatInr(selectedPlan.total_amount)}`}
+                  </Button>
+                  <p className="mt-2 text-center text-xs text-on-surface-variant">
+                    Secured by Razorpay.
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-on-surface-variant">Select a plan to see the total.</p>
+              )}
+            </Card>
+          </div>
         </div>
       )}
     </div>
