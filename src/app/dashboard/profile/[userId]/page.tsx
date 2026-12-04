@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { AsyncState } from "@/components/ui/AsyncState";
 import { Icon } from "@/components/ui/Icon";
 import { Loader } from "@/components/common/loader";
@@ -153,6 +153,7 @@ const PREVIEW_LINK = "text-[13px] font-semibold text-primary hover:underline";
  * `useSearchParams` requires a Suspense boundary — see UserProfilePage below.
  */
 function UserProfilePageContent() {
+  const router = useRouter();
   const { role: viewerRole } = useAuth();
   const params = useParams<{ userId: string }>();
   const searchParams = useSearchParams();
@@ -168,7 +169,8 @@ function UserProfilePageContent() {
   const [error, setError] = useState<string | null>(null);
   const [proposalOpen, setProposalOpen] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
-  const { hasAccess: hasMembershipAccess } = useMembershipGate();
+  const { hasAccess: hasMembershipAccess, status: membershipStatus } = useMembershipGate();
+  const isPastMember = membershipStatus === "grace" || membershipStatus === "suspended";
   /** Document open in the preview modal; null = closed. */
   const [preview, setPreview] = useState<{ s3Key: string; title: string } | null>(null);
   /** Title of the intro video open in the player; null = closed. */
@@ -258,7 +260,18 @@ function UserProfilePageContent() {
           )}
           <button
             type="button"
-            onClick={() => (hasMembershipAccess === false ? setPaywallOpen(true) : setProposalOpen(true))}
+            onClick={() => {
+              if (isPastMember) {
+                // Already a (lapsed) member — the generic "become a member" paywall copy
+                // ("Request introductions is for members") would be wrong here. Send them
+                // straight to where they can fix payment/renew instead of pitching membership.
+                router.push("/dashboard/subscription");
+              } else if (hasMembershipAccess === false) {
+                setPaywallOpen(true);
+              } else {
+                setProposalOpen(true);
+              }
+            }}
             className={BTN_PRIMARY}
           >
             {reopened ? "Mark interest" : "Request introduction"}

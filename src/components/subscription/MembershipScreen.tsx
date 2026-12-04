@@ -129,6 +129,21 @@ export function MembershipScreen({
         </div>
       )}
 
+      {subscription.status === "trial" && (
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 sm:flex-row sm:items-center sm:justify-between">
+          <span className="flex items-start gap-3">
+            <Icon name="stars" size={18} className="mt-0.5 shrink-0" />
+            <span>
+              You&apos;re on the Discovery trial, until <span className="font-semibold">{subscription.end_date}</span>.
+              Become a member to keep full access after it ends.
+            </span>
+          </span>
+          <Button onClick={onSwitchPlan} className="shrink-0">
+            Become a member
+          </Button>
+        </div>
+      )}
+
       {subscription.status === "active" && subscription.cancel_at_period_end && (
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <Icon name="info" size={18} className="mt-0.5 shrink-0" />
@@ -151,7 +166,7 @@ export function MembershipScreen({
                   {STATUS_BADGES[subscription.status].label}
                 </span>
                 <h2 className="mt-3 font-headline text-lg font-bold text-on-surface">
-                  Founding member — {subscription.plan_name}
+                  {subscription.status === "trial" ? "Discovery trial" : "Founding member"} — {subscription.plan_name}
                 </h2>
               </div>
               {(subscription.status === "grace" || subscription.status === "suspended") && (
@@ -159,12 +174,17 @@ export function MembershipScreen({
                   {updatingPayment ? "Processing…" : subscription.status === "grace" ? "Update payment" : "Renew"}
                 </Button>
               )}
+              {subscription.status === "trial" && <Button onClick={onSwitchPlan}>Become a member</Button>}
             </div>
 
             <div className="mt-6 grid grid-cols-2 gap-4 border-t border-outline-variant/20 pt-5 sm:grid-cols-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                  {subscription.status === "suspended" ? "Ended on" : "Renews on"}
+                  {subscription.status === "suspended"
+                    ? "Ended on"
+                    : subscription.status === "trial"
+                      ? "Trial ends"
+                      : "Renews on"}
                 </p>
                 <p className="mt-1 text-sm font-semibold text-on-surface">{subscription.end_date}</p>
               </div>
