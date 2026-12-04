@@ -3,10 +3,17 @@ import { API_ENDPOINTS } from "@/config/constant";
 import type {
   SubscriptionPlan,
   SubscriptionPlansResponse,
-  SelectPlanPayload,
-  SelectPlanResponse,
+  CreateCheckoutOrderPayload,
+  CreateCheckoutOrderResponse,
+  VerifyCheckoutPaymentPayload,
+  VerifyCheckoutPaymentResponse,
   UserSubscriptionData,
   UserSubscriptionResponse,
+  SubscriptionInvoice,
+  SubscriptionInvoicesResponse,
+  CancelSubscriptionResponse,
+  ReferralOverviewData,
+  ReferralOverviewResponse,
 } from "@/types/api.types";
 import type { ApiError } from "@/lib/axios";
 
@@ -14,8 +21,9 @@ import type { ApiError } from "@/lib/axios";
  * Fetch all active subscription plans.
  * GET /api/v1/subscriptions/plans
  *
- * Each plan includes a server-calculated valid_till_preview date
- * (today + validity_days) so the UI renders it directly without client-side math.
+ * Each plan includes server-calculated billing_cycle, GST-inclusive pricing,
+ * and a valid_till_preview date (today + validity_days) so the UI renders
+ * everything directly without client-side math.
  */
 export async function getSubscriptionPlans(): Promise<SubscriptionPlan[]> {
   const { data } = await api.get<SubscriptionPlansResponse>(
@@ -25,17 +33,34 @@ export async function getSubscriptionPlans(): Promise<SubscriptionPlan[]> {
 }
 
 /**
- * Select a plan for the authenticated user.
- * POST /api/v1/subscriptions/select  —  body: { plan_id }
+ * Create a Razorpay order for the given plan.
+ * POST /api/v1/subscriptions/checkout/order  —  body: { plan_id }
  *
- * Any existing active subscription is cancelled on the server before the
- * new one is created. Response includes start_date and end_date.
+ * Creates a pending subscription + transaction pair server-side and returns
+ * everything Razorpay Checkout.js needs (order_id, amount, key_id).
  */
-export async function selectSubscriptionPlan(
-  payload: SelectPlanPayload
-): Promise<SelectPlanResponse> {
-  const { data } = await api.post<SelectPlanResponse>(
-    API_ENDPOINTS.SUBSCRIPTION_SELECT,
+export async function createCheckoutOrder(
+  payload: CreateCheckoutOrderPayload
+): Promise<CreateCheckoutOrderResponse> {
+  const { data } = await api.post<CreateCheckoutOrderResponse>(
+    API_ENDPOINTS.SUBSCRIPTION_CHECKOUT_ORDER,
+    payload
+  );
+  return data;
+}
+
+/**
+ * Verify a completed Razorpay payment and activate the subscription.
+ * POST /api/v1/subscriptions/checkout/verify
+ *
+ * Body is exactly the response object Razorpay Checkout.js's handler
+ * callback provides on successful payment.
+ */
+export async function verifyCheckoutPayment(
+  payload: VerifyCheckoutPaymentPayload
+): Promise<VerifyCheckoutPaymentResponse> {
+  const { data } = await api.post<VerifyCheckoutPaymentResponse>(
+    API_ENDPOINTS.SUBSCRIPTION_CHECKOUT_VERIFY,
     payload
   );
   return data;
@@ -60,4 +85,48 @@ export async function getUserSubscription(): Promise<UserSubscriptionData | null
     if (apiErr.status === 404) return null;
     throw err;
   }
+}
+
+/**
+ * Fetch the authenticated user's full payment/invoice history.
+ * GET /api/v1/subscriptions/invoices
+ */
+export async function getInvoices(): Promise<SubscriptionInvoice[]> {
+  const { data } = await api.get<SubscriptionInvoicesResponse>(
+    API_ENDPOINTS.SUBSCRIPTION_INVOICES
+  );
+  return data.data ?? [];
+}
+
+/**
+ * Stop auto-renewal at the end of the current billing period.
+ * POST /api/v1/subscriptions/cancel
+ *
+ * Access continues until end_date; no prorated refund (locked Interpretation A).
+ */
+export async function cancelSubscription(): Promise<CancelSubscriptionResponse> {
+  const { data } = await api.post<CancelSubscriptionResponse>(
+    API_ENDPOINTS.SUBSCRIPTION_CANCEL
+  );
+  return data;
+}
+
+/**
+ * Fetch the authenticated user's referral ("Vouch for someone") data.
+ * GET /api/v1/subscriptions/referral
+ */
+export async function getReferralOverview(): Promise<ReferralOverviewData | null> {
+  const { data } = await api.get<ReferralOverviewResponse>(
+    API_ENDPOINTS.SUBSCRIPTION_REFERRAL
+  );
+  return data.data ?? null;
+}
+
+/**
+ * Logs a paywall-modal impression (FRD §3.5.2/S39 — "is logged for admin
+ * reporting"). Fire-and-forget from the caller; failures here should never
+ * block the modal from showing.
+ */
+export async function logPaywallPrompt(action: string): Promise<void> {
+  await api.post(API_ENDPOINTS.SUBSCRIPTION_PAYWALL_PROMPT, { action });
 }
