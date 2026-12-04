@@ -6,26 +6,11 @@ import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/input";
-import {
-  getSubscriptionPlans,
-  createCheckoutOrder,
-  verifyCheckoutPayment,
-  getUserSubscription,
-} from "@/services/subscription.service";
-import type {
-  SubscriptionPlan,
-  UserSubscriptionData,
-  VerifyCheckoutPaymentData,
-} from "@/types/api.types";
-import type { ApiError } from "@/lib/axios";
+import { getSubscriptionPlans, getUserSubscription } from "@/services/subscription.service";
+import { payForSubscriptionPlan } from "@/lib/subscriptionCheckout";
+import type { SubscriptionPlan, UserSubscriptionData, VerifyCheckoutPaymentData } from "@/types/api.types";
 import { PaymentConfirmedScreen } from "./PaymentConfirmedScreen";
 import { MembershipScreen } from "./MembershipScreen";
-
-declare global {
-  interface Window {
-    Razorpay: new (options: Record<string, unknown>) => { open: () => void };
-  }
-}
 
 type PaymentMethod = "upi" | "card" | "netbanking";
 
@@ -64,20 +49,13 @@ function PlanCard({ plan, selected, savings, onSelect }: PlanCardProps) {
       }`}
     >
       {isYearly && savings !== null && savings > 0 && (
-        <span className="absolute -top-3 right-4 rounded-full bg-green-600 px-3 py-0.5 text-xs font-semibold text-white">
+        <span className="absolute top-3 right-3 rounded-full bg-green-100 px-3 py-0.5 text-xs font-semibold text-green-700">
           Save {formatInr(savings)}
         </span>
       )}
-      <div className="flex items-center justify-between">
-        <h3 className="font-headline text-base font-bold text-on-surface">
-          {isYearly ? "Annual" : "Monthly"}
-        </h3>
-        <Icon
-          name={selected ? "check_circle" : "radio_button_unchecked"}
-          size={22}
-          className={selected ? "text-primary" : "text-outline-variant"}
-        />
-      </div>
+      <h3 className="font-headline text-base font-bold text-on-surface">
+        {isYearly ? "Annual" : "Monthly"}
+      </h3>
       <p className="mt-2 text-2xl font-bold text-on-surface">{formatInr(plan.base_amount)}</p>
       <p className="mt-1 text-sm text-on-surface-variant">
         {isYearly ? "a year + GST, paid upfront." : "a month + GST. Cancel any time."}
@@ -96,6 +74,7 @@ export function SubscriptionPlansScreen() {
   const [method, setMethod] = useState<PaymentMethod>("upi");
   const [upiId, setUpiId] = useState("");
   const [gstin, setGstin] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [paying, setPaying] = useState(false);
   const [confirmed, setConfirmed] = useState<VerifyCheckoutPaymentData | null>(null);
   const [showPicker, setShowPicker] = useState(false);
@@ -128,66 +107,20 @@ export function SubscriptionPlansScreen() {
   const yearlySavings =
     monthlyPlan && yearlyPlan ? monthlyPlan.base_amount * 12 - yearlyPlan.base_amount : null;
 
-  const handlePay = async () => {
-    if (!selectedPlan) return;
-
-    if (typeof window === "undefined" || !window.Razorpay) {
-      toast.error("Payment gateway is still loading. Please try again in a moment.");
-      return;
-    }
-
+  const payForPlan = async (planId: number) => {
     setPaying(true);
-    try {
-      const orderResult = await createCheckoutOrder({ plan_id: selectedPlan.id });
-      if (!orderResult.success || !orderResult.data) {
-        toast.error(orderResult.message ?? "Failed to start payment. Please try again.");
-        setPaying(false);
-        return;
-      }
-      const order = orderResult.data;
+    await payForSubscriptionPlan(planId, {
+      prefill: method === "upi" && upiId ? { vpa: upiId } : {},
+      referralCode: referralCode.trim() || undefined,
+      onSuccess: (data) => setConfirmed(data),
+      onError: (message) => toast.error(message),
+      onSettled: () => setPaying(false),
+    });
+  };
 
-      const rzp = new window.Razorpay({
-        key: order.key_id,
-        order_id: order.order_id,
-        amount: order.amount,
-        currency: order.currency,
-        name: "Bridge",
-        description: order.plan_name,
-        prefill: method === "upi" && upiId ? { vpa: upiId } : {},
-        method: { upi: 1, card: 1, netbanking: 1 },
-        handler: async (response: {
-          razorpay_order_id: string;
-          razorpay_payment_id: string;
-          razorpay_signature: string;
-        }) => {
-          try {
-            const verifyResult = await verifyCheckoutPayment({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            });
-            if (verifyResult.success && verifyResult.data) {
-              setConfirmed(verifyResult.data);
-            } else {
-              toast.error(verifyResult.message ?? "Payment verification failed. Please contact support.");
-            }
-          } catch (err) {
-            const apiErr = err as ApiError;
-            toast.error(apiErr.message ?? "Payment verification failed. Please contact support.");
-          } finally {
-            setPaying(false);
-          }
-        },
-        modal: {
-          ondismiss: () => setPaying(false),
-        },
-      });
-      rzp.open();
-    } catch (err) {
-      const apiErr = err as ApiError;
-      toast.error(apiErr.message ?? "Failed to start payment. Please try again.");
-      setPaying(false);
-    }
+  const handlePay = () => {
+    if (!selectedPlan) return;
+    payForPlan(selectedPlan.id);
   };
 
   // ── render ────────────────────────────────────────────────────────────────
@@ -213,6 +146,8 @@ export function SubscriptionPlansScreen() {
           load();
         }}
         onSwitchPlan={() => setShowPicker(true)}
+        onUpdatePayment={() => payForPlan(currentSubscription.plan_id)}
+        updatingPayment={paying}
       />
     );
   }
@@ -220,10 +155,8 @@ export function SubscriptionPlansScreen() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <div className="mb-8">
+        <p className="text-sm font-medium text-primary">Membership</p>
         <h1 className="font-headline text-2xl font-bold text-on-surface">Become a member</h1>
-        <p className="mt-1 text-sm text-on-surface-variant">
-          Founding-member rate. The same for owners, founders and investors.
-        </p>
       </div>
 
       {currentSubscription && (
@@ -254,6 +187,9 @@ export function SubscriptionPlansScreen() {
                   />
                 ))}
               </div>
+              <p className="mt-4 text-sm text-on-surface-variant">
+                Founding-member rate. The same for owners, founders and investors.
+              </p>
             </Card>
 
             <Card padding="md">
@@ -300,6 +236,19 @@ export function SubscriptionPlansScreen() {
                 />
                 <p className="mt-1 px-1 text-xs text-on-surface-variant">
                   Claim input tax credit on your membership.
+                </p>
+              </div>
+
+              <div className="mt-4">
+                <Input
+                  label="Referral code"
+                  optional
+                  placeholder="BRIDGE-NAME-123"
+                  value={referralCode}
+                  onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                />
+                <p className="mt-1 px-1 text-xs text-on-surface-variant">
+                  Were you vouched for? Enter their code and they&apos;ll get a free month.
                 </p>
               </div>
             </Card>

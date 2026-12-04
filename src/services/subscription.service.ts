@@ -12,6 +12,8 @@ import type {
   SubscriptionInvoice,
   SubscriptionInvoicesResponse,
   CancelSubscriptionResponse,
+  ReferralOverviewData,
+  ReferralOverviewResponse,
 } from "@/types/api.types";
 import type { ApiError } from "@/lib/axios";
 
@@ -107,4 +109,24 @@ export async function cancelSubscription(): Promise<CancelSubscriptionResponse> 
     API_ENDPOINTS.SUBSCRIPTION_CANCEL
   );
   return data;
+}
+
+/**
+ * Fetch the authenticated user's referral ("Vouch for someone") data.
+ * GET /api/v1/subscriptions/referral
+ */
+export async function getReferralOverview(): Promise<ReferralOverviewData | null> {
+  const { data } = await api.get<ReferralOverviewResponse>(
+    API_ENDPOINTS.SUBSCRIPTION_REFERRAL
+  );
+  return data.data ?? null;
+}
+
+/**
+ * Logs a paywall-modal impression (FRD §3.5.2/S39 — "is logged for admin
+ * reporting"). Fire-and-forget from the caller; failures here should never
+ * block the modal from showing.
+ */
+export async function logPaywallPrompt(action: string): Promise<void> {
+  await api.post(API_ENDPOINTS.SUBSCRIPTION_PAYWALL_PROMPT, { action });
 }

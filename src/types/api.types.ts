@@ -1346,6 +1346,8 @@ export interface SubscriptionPlansResponse {
 /** Payload for POST /api/v1/subscriptions/checkout/order. */
 export interface CreateCheckoutOrderPayload {
   plan_id: number;
+  /** Optional — redeems a referrer's "vouch" code (FRD §3.7) on this user's first checkout. */
+  referral_code?: string;
 }
 
 /** Data returned by POST /api/v1/subscriptions/checkout/order — everything Checkout.js needs. */
@@ -1458,6 +1460,89 @@ export interface CancelSubscriptionResponse {
   success?: boolean;
   message?: string;
   data?: CancelSubscriptionData;
+}
+
+/* ===========================================================================
+ * Referral / "Vouch for someone" (FRD §3.7)
+ * GET /api/v1/subscriptions/referral
+ * ======================================================================== */
+
+export interface ReferredUser {
+  name: string;
+  organization_name: string | null;
+  status: "pending" | "applied";
+  /** Human-readable date (dd MMM yyyy), only set once the credit has applied. */
+  applied_at: string | null;
+}
+
+export interface ReferralOverviewData {
+  referral_code: string;
+  referred: ReferredUser[];
+}
+
+/** Envelope returned by GET /api/v1/subscriptions/referral. */
+export interface ReferralOverviewResponse {
+  success?: boolean;
+  message?: string;
+  data?: ReferralOverviewData;
+}
+
+/* ===========================================================================
+ * Admin subscription/revenue panel (FRD §12.6/§12.7, Phase 8)
+ * GET  /api/v1/admin/subscriptions
+ * GET  /api/v1/admin/subscriptions/revenue
+ * POST /api/v1/admin/subscriptions/activate
+ * POST /api/v1/admin/subscriptions/extend-trial
+ * GET  /api/v1/admin/subscriptions/referral-credits
+ * POST /api/v1/admin/subscriptions/referral-credits/:id/force-apply
+ * ======================================================================== */
+
+export interface AdminPlanOption {
+  id: number;
+  planName: string;
+  planCode: string;
+}
+
+export interface AdminSubscriptionListItem {
+  id: number;
+  userId: string;
+  userName: string | null;
+  organizationName: string | null;
+  email: string | null;
+  planName: string | null;
+  planCode: string | null;
+  status: "pending" | "trial" | "active" | "grace" | "suspended" | "expired" | "cancelled";
+  billingCycle: "monthly" | "yearly";
+  startDate: string;
+  endDate: string;
+  autoRenew: boolean;
+  failedAttemptCount: number;
+  createdAt: string;
+}
+
+export interface AdminRevenueSummary {
+  totalRevenue: number;
+  monthRevenue: number;
+  activeCount: number;
+  trialCount: number;
+  graceCount: number;
+  suspendedCount: number;
+  cancelledCount: number;
+  referralCreditsApplied: number;
+  referralCreditsPending: number;
+  paywallPromptsThisMonth: number;
+}
+
+export interface AdminReferralCreditListItem {
+  id: number;
+  referralCode: string;
+  referrerName: string | null;
+  referrerOrganization: string | null;
+  referredName: string | null;
+  referredOrganization: string | null;
+  status: "pending" | "applied";
+  appliedAt: string | null;
+  createdAt: string;
 }
 
 export interface MatchingEngineConnectionBreakdown {

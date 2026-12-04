@@ -205,6 +205,15 @@ export const API_ENDPOINTS = {
   ADMIN_ACCOUNT_SUSPEND: (id: string) => `${ADMIN_MANAGEMENT}/admins/${id}/suspend`,
   ADMIN_ACCOUNT_ACTIVATE: (id: string) => `${ADMIN_MANAGEMENT}/admins/${id}/activate`,
 
+  // ----- Admin subscription/revenue panel (FRD §12.6/§12.7, Phase 8) -----
+  ADMIN_SUBSCRIPTION_PLANS: `${ADMIN}/subscriptions/plans`,
+  ADMIN_SUBSCRIPTIONS: `${ADMIN}/subscriptions`,
+  ADMIN_SUBSCRIPTIONS_REVENUE: `${ADMIN}/subscriptions/revenue`,
+  ADMIN_SUBSCRIPTIONS_ACTIVATE: `${ADMIN}/subscriptions/activate`,
+  ADMIN_SUBSCRIPTIONS_EXTEND_TRIAL: `${ADMIN}/subscriptions/extend-trial`,
+  ADMIN_SUBSCRIPTIONS_REFERRAL_CREDITS: `${ADMIN}/subscriptions/referral-credits`,
+  ADMIN_SUBSCRIPTIONS_REFERRAL_CREDIT_FORCE_APPLY: (id: number) => `${ADMIN}/subscriptions/referral-credits/${id}/force-apply`,
+
    // Matching Engine (log events for analytics)
   MATCHING_LOG_EVENT: `${MATCHING}/events`,
 
@@ -309,6 +318,10 @@ export const API_ENDPOINTS = {
   SUBSCRIPTION_INVOICES: `${SUBSCRIPTIONS}/invoices`,
   // Stop auto-renewal at the end of the current period (POST).
   SUBSCRIPTION_CANCEL: `${SUBSCRIPTIONS}/cancel`,
+  // Fetch the authenticated user's referral code + who they've referred (GET).
+  SUBSCRIPTION_REFERRAL: `${SUBSCRIPTIONS}/referral`,
+  // Log a paywall-modal impression (POST). Body: { action }.
+  SUBSCRIPTION_PAYWALL_PROMPT: `${SUBSCRIPTIONS}/paywall-prompt`,
 } as const;
 
 /** Reject reasons for the Verification queue (FRD §12.5, §4.7). Keep in sync with

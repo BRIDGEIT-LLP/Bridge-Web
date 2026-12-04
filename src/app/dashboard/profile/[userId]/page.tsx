@@ -14,6 +14,8 @@ import { parseFounders, FoundersList } from "@/components/onboarding/StartupProf
 import { getFieldOptionConfig } from "@/lib/profile-field-options";
 import { ConnectionAvatar } from "@/components/dashboard/connections/ConnectionsList";
 import { ProposalFormModal } from "@/components/dashboard/connections/ProposalFormModal";
+import { PaywallModal } from "@/components/subscription/PaywallModal";
+import { useMembershipGate } from "@/lib/useMembershipGate";
 import { useSenderIdentity } from "@/components/dashboard/connections/sender-identity";
 import { DocumentPreviewModal } from "@/components/onboarding/DocumentPreviewModal";
 import { VideoPreviewModal } from "@/components/onboarding/VideoPreviewModal";
@@ -165,6 +167,8 @@ function UserProfilePageContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [proposalOpen, setProposalOpen] = useState(false);
+  const [paywallOpen, setPaywallOpen] = useState(false);
+  const { hasAccess: hasMembershipAccess } = useMembershipGate();
   /** Document open in the preview modal; null = closed. */
   const [preview, setPreview] = useState<{ s3Key: string; title: string } | null>(null);
   /** Title of the intro video open in the player; null = closed. */
@@ -252,7 +256,11 @@ function UserProfilePageContent() {
               Open deal room
             </Link>
           )}
-          <button type="button" onClick={() => setProposalOpen(true)} className={BTN_PRIMARY}>
+          <button
+            type="button"
+            onClick={() => (hasMembershipAccess === false ? setPaywallOpen(true) : setProposalOpen(true))}
+            className={BTN_PRIMARY}
+          >
             {reopened ? "Mark interest" : "Request introduction"}
           </button>
         </>
@@ -461,6 +469,13 @@ function UserProfilePageContent() {
           }}
         />
       )}
+
+      <PaywallModal
+        open={paywallOpen}
+        onClose={() => setPaywallOpen(false)}
+        actionLabel="Request introductions"
+        action="request_introduction"
+      />
 
       <DocumentPreviewModal
         s3Key={preview?.s3Key ?? null}

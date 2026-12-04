@@ -6,6 +6,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { getInvoices, cancelSubscription } from "@/services/subscription.service";
+import { ReferralCard } from "./ReferralCard";
 import type { SubscriptionInvoice, UserSubscriptionData } from "@/types/api.types";
 import type { ApiError } from "@/lib/axios";
 
@@ -14,7 +15,20 @@ interface MembershipScreenProps {
   /** Re-fetch the subscription + switch back to the plan picker (e.g. after cancelling). */
   onRefresh: () => void;
   onSwitchPlan: () => void;
+  /** Re-opens Razorpay checkout for this subscription's existing plan (grace "Update payment" / suspended "Renew"). */
+  onUpdatePayment: () => void;
+  updatingPayment: boolean;
 }
+
+const STATUS_BADGES: Record<UserSubscriptionData["status"], { label: string; className: string; icon: string }> = {
+  active: { label: "Active", className: "bg-green-100 text-green-700", icon: "check_circle" },
+  grace: { label: "Read-only", className: "bg-red-100 text-red-700", icon: "lock" },
+  suspended: { label: "Ended", className: "bg-amber-100 text-amber-700", icon: "error" },
+  pending: { label: "Pending", className: "bg-surface-container-high text-on-surface-variant", icon: "schedule" },
+  trial: { label: "Trial", className: "bg-blue-100 text-blue-700", icon: "stars" },
+  expired: { label: "Ended", className: "bg-amber-100 text-amber-700", icon: "error" },
+  cancelled: { label: "Cancelled", className: "bg-surface-container-high text-on-surface-variant", icon: "cancel" },
+};
 
 const formatInr = (amount: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(
@@ -29,7 +43,13 @@ const INVOICE_STATUS_STYLES: Record<SubscriptionInvoice["status"], string> = {
 };
 
 /** S31 — membership/billing screen, shown when the user has an active subscription. */
-export function MembershipScreen({ subscription, onRefresh, onSwitchPlan }: MembershipScreenProps) {
+export function MembershipScreen({
+  subscription,
+  onRefresh,
+  onSwitchPlan,
+  onUpdatePayment,
+  updatingPayment,
+}: MembershipScreenProps) {
   const [invoices, setInvoices] = useState<SubscriptionInvoice[]>([]);
   const [loadingInvoices, setLoadingInvoices] = useState(true);
   const [cancelling, setCancelling] = useState(false);
@@ -76,7 +96,40 @@ export function MembershipScreen({ subscription, onRefresh, onSwitchPlan }: Memb
         <h1 className="font-headline text-2xl font-bold text-on-surface">Membership</h1>
       </div>
 
-      {subscription.cancel_at_period_end && (
+      {subscription.status === "grace" && (
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between">
+          <span className="flex items-start gap-3">
+            <Icon name="warning" size={18} className="mt-0.5 shrink-0" />
+            <span>
+              We couldn&apos;t take your payment after two tries. Your deal rooms are read-only until it goes
+              through{subscription.grace_period_ends_at ? (
+                <>
+                  , and your membership pauses on{" "}
+                  <span className="font-semibold">{subscription.grace_period_ends_at}</span>
+                </>
+              ) : null}
+              .
+            </span>
+          </span>
+          <Button onClick={onUpdatePayment} disabled={updatingPayment} className="shrink-0">
+            {updatingPayment ? "Processing…" : "Update payment"}
+          </Button>
+        </div>
+      )}
+
+      {subscription.status === "suspended" && (
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:flex-row sm:items-center sm:justify-between">
+          <span className="flex items-start gap-3">
+            <Icon name="warning" size={18} className="mt-0.5 shrink-0" />
+            <span>Your membership has ended. Your introductions and conversations are saved and read-only.</span>
+          </span>
+          <Button onClick={onUpdatePayment} disabled={updatingPayment} className="shrink-0">
+            {updatingPayment ? "Processing…" : "Renew"}
+          </Button>
+        </div>
+      )}
+
+      {subscription.status === "active" && subscription.cancel_at_period_end && (
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <Icon name="info" size={18} className="mt-0.5 shrink-0" />
           <span>
@@ -91,19 +144,27 @@ export function MembershipScreen({ subscription, onRefresh, onSwitchPlan }: Memb
           <Card padding="md">
             <div className="flex items-center justify-between">
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
-                  <Icon name="check_circle" size={14} filled /> Active
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${STATUS_BADGES[subscription.status].className}`}
+                >
+                  <Icon name={STATUS_BADGES[subscription.status].icon} size={14} filled />{" "}
+                  {STATUS_BADGES[subscription.status].label}
                 </span>
                 <h2 className="mt-3 font-headline text-lg font-bold text-on-surface">
                   Founding member — {subscription.plan_name}
                 </h2>
               </div>
+              {(subscription.status === "grace" || subscription.status === "suspended") && (
+                <Button onClick={onUpdatePayment} disabled={updatingPayment}>
+                  {updatingPayment ? "Processing…" : subscription.status === "grace" ? "Update payment" : "Renew"}
+                </Button>
+              )}
             </div>
 
             <div className="mt-6 grid grid-cols-2 gap-4 border-t border-outline-variant/20 pt-5 sm:grid-cols-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                  Renews on
+                  {subscription.status === "suspended" ? "Ended on" : "Renews on"}
                 </p>
                 <p className="mt-1 text-sm font-semibold text-on-surface">{subscription.end_date}</p>
               </div>
@@ -123,23 +184,25 @@ export function MembershipScreen({ subscription, onRefresh, onSwitchPlan }: Memb
               </div>
             </div>
 
-            <div className="mt-6 flex flex-col gap-3 border-t border-outline-variant/20 pt-5 sm:flex-row">
-              {subscription.billing_cycle === "monthly" && (
-                <Button variant="secondary" onClick={onSwitchPlan}>
-                  Switch to annual and save
-                </Button>
-              )}
-              {!subscription.cancel_at_period_end && (
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  disabled={cancelling}
-                  className="inline-flex h-12 items-center justify-center rounded-xl px-6 text-sm font-bold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
-                >
-                  {cancelling ? "Cancelling…" : "Cancel membership"}
-                </button>
-              )}
-            </div>
+            {subscription.status === "active" && (
+              <div className="mt-6 flex flex-col gap-3 border-t border-outline-variant/20 pt-5 sm:flex-row">
+                {subscription.billing_cycle === "monthly" && (
+                  <Button variant="secondary" onClick={onSwitchPlan}>
+                    Switch to annual and save
+                  </Button>
+                )}
+                {!subscription.cancel_at_period_end && (
+                  <button
+                    type="button"
+                    onClick={handleCancel}
+                    disabled={cancelling}
+                    className="inline-flex h-12 items-center justify-center rounded-xl px-6 text-sm font-bold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+                  >
+                    {cancelling ? "Cancelling…" : "Cancel membership"}
+                  </button>
+                )}
+              </div>
+            )}
           </Card>
 
           <Card padding="md">
@@ -195,6 +258,10 @@ export function MembershipScreen({ subscription, onRefresh, onSwitchPlan }: Memb
               ))}
             </ul>
           </Card>
+
+          <div className="mt-6">
+            <ReferralCard />
+          </div>
         </div>
       </div>
     </div>

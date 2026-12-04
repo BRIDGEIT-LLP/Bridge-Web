@@ -16,6 +16,8 @@ import {
   fetchPendingStageRequest,
   sendDealMedia,
 } from "@/services/deal-room.service";
+import { getUserSubscription } from "@/services/subscription.service";
+import { payForSubscriptionPlan } from "@/lib/subscriptionCheckout";
 import { DEAL_STAGES, nextStageValue } from "@/components/dashboard/deal-room/deal-room-meta";
 import { useDealRoomSocket } from "@/lib/useDealRoomSocket";
 import { getCurrentUserId } from "@/lib/jwt";
@@ -50,6 +52,54 @@ export default function DealRoomChatPage({ params }: { params: Promise<{ dealRoo
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const toastedStageRequestRef = useRef<string | null>(null);
+
+  // Membership read-only lock (FRD §3.4/§3.9, S40/S41) — fetched once per page load,
+  // independent of the deal-room data itself. Not a deal-room property; the same
+  // restriction applies across every deal room this user has.
+  const [membershipRestriction, setMembershipRestriction] = useState<{
+    status: "grace" | "suspended";
+    message: string;
+    planId: number;
+  } | null>(null);
+  const [updatingPayment, setUpdatingPayment] = useState(false);
+
+  const loadMembershipStatus = useCallback(() => {
+    getUserSubscription()
+      .then((subscription) => {
+        if (!subscription || (subscription.status !== "grace" && subscription.status !== "suspended")) {
+          setMembershipRestriction(null);
+          return;
+        }
+        const message =
+          subscription.status === "grace"
+            ? `We couldn't take your payment after two tries. Your deal rooms are read-only until it goes through${
+                subscription.grace_period_ends_at ? `, and your membership pauses on ${subscription.grace_period_ends_at}` : ""
+              }.`
+            : "Your membership has ended. Your introductions and conversations are saved and read-only.";
+        setMembershipRestriction({ status: subscription.status, message, planId: subscription.plan_id });
+      })
+      .catch(() => {
+        // Non-critical — the server still enforces the restriction on every write;
+        // worst case here is just a missing banner, not a bypass.
+      });
+  }, []);
+
+  useEffect(() => {
+    loadMembershipStatus();
+  }, [loadMembershipStatus]);
+
+  const handleUpdatePayment = () => {
+    if (!membershipRestriction || updatingPayment) return;
+    setUpdatingPayment(true);
+    payForSubscriptionPlan(membershipRestriction.planId, {
+      onSuccess: () => {
+        toast.success("Payment received — your membership is active again.");
+        loadMembershipStatus();
+      },
+      onError: (message) => toast.error(message),
+      onSettled: () => setUpdatingPayment(false),
+    });
+  };
 
   useEffect(() => {
     if (isLoaded && !isUserRole(role)) router.replace("/dashboard");
@@ -360,6 +410,8 @@ export default function DealRoomChatPage({ params }: { params: Promise<{ dealRoo
       onCounterFundingOffer={onCounterFundingOffer}
       termSheetRefreshKey={termSheetRefreshKey}
       onSaveTermSheet={onSaveTermSheet}
+      membershipRestriction={membershipRestriction}
+      onUpdatePayment={handleUpdatePayment}
     />
   );
 }
