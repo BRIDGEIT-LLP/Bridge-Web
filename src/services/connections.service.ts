@@ -155,3 +155,21 @@ export async function actOnConnection(
   const { data } = await api.put<ConnectionActionResponse>(API_ENDPOINTS.CONNECTION_ACTION, body);
   return data;
 }
+
+/** Requests used/limit/remaining in the current billing window (Membership screen). GET. */
+export interface ConnectionUsage {
+  requestsUsed: number;
+  requestsLimit: number;
+  requestsRemaining: number;
+}
+
+export async function fetchConnectionUsage(): Promise<ConnectionUsage> {
+  const { data } = await api.get<{
+    data?: { requests_used?: number; requests_limit?: number; requests_remaining?: number };
+  }>(API_ENDPOINTS.CONNECTION_USAGE);
+  return {
+    requestsUsed: data.data?.requests_used ?? 0,
+    requestsLimit: data.data?.requests_limit ?? 0,
+    requestsRemaining: data.data?.requests_remaining ?? 0,
+  };
+}
