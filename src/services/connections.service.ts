@@ -163,13 +163,18 @@ export interface ConnectionUsage {
   requestsRemaining: number;
 }
 
-export async function fetchConnectionUsage(): Promise<ConnectionUsage> {
+export async function fetchConnectionUsage(): Promise<ConnectionUsage | null> {
   const { data } = await api.get<{
     data?: { requests_used?: number; requests_limit?: number; requests_remaining?: number };
   }>(API_ENDPOINTS.CONNECTION_USAGE);
+  // A missing `data.data` means the response didn't actually carry usage numbers
+  // (malformed/empty payload) — returning null here, rather than an all-zero
+  // object, lets the caller tell "no data" apart from "really zero", so the
+  // Membership screen hides the stat instead of showing a misleading "0 / 0".
+  if (!data.data) return null;
   return {
-    requestsUsed: data.data?.requests_used ?? 0,
-    requestsLimit: data.data?.requests_limit ?? 0,
-    requestsRemaining: data.data?.requests_remaining ?? 0,
+    requestsUsed: data.data.requests_used ?? 0,
+    requestsLimit: data.data.requests_limit ?? 0,
+    requestsRemaining: data.data.requests_remaining ?? 0,
   };
 }
