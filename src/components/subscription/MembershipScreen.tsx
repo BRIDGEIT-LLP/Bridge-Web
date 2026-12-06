@@ -79,10 +79,10 @@ export function MembershipScreen({
   const [cancelling, setCancelling] = useState(false);
   const [usage, setUsage] = useState<ConnectionUsage | null>(null);
 
-  // FRD §3.9 "Expiring Soon": a distinct warning once under 3 days remain on
-  // a trial, or under 7 days remain on a paid (non-cancelling) membership —
-  // narrower than the always-shown trial banner below, which just states the
-  // trial's end date regardless of how close it is.
+  // FRD §3.9 "Expiring Soon": a distinct warning once 3 or fewer days remain
+  // on a trial, or 7 or fewer days remain on a paid (non-cancelling)
+  // membership — narrower than the always-shown trial banner below, which
+  // just states the trial's end date regardless of how close it is.
   const daysRemaining = daysUntil(subscription.end_date);
   const isTrialExpiringSoon =
     subscription.status === "trial" && daysRemaining !== null && daysRemaining <= 3 && daysRemaining >= 0;
@@ -183,10 +183,19 @@ export function MembershipScreen({
             <Icon name="warning" size={18} className="mt-0.5 shrink-0" />
             <span>
               <span className="font-semibold">Expiring soon</span> — your{" "}
-              {subscription.status === "trial" ? "Discovery trial" : "membership"} ends in{" "}
-              <span className="font-semibold">
-                {daysRemaining === 0 ? "today" : `${daysRemaining} day${daysRemaining === 1 ? "" : "s"}`}
-              </span>
+              {subscription.status === "trial" ? "Discovery trial" : "membership"}{" "}
+              {daysRemaining === 0 ? (
+                <>
+                  ends <span className="font-semibold">today</span>
+                </>
+              ) : (
+                <>
+                  ends in{" "}
+                  <span className="font-semibold">
+                    {daysRemaining} day{daysRemaining === 1 ? "" : "s"}
+                  </span>
+                </>
+              )}
               , on <span className="font-semibold">{subscription.end_date}</span>.{" "}
               {subscription.status === "trial"
                 ? "Become a member to keep full access after it ends."
