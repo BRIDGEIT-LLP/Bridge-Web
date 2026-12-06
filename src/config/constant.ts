@@ -245,6 +245,9 @@ export const API_ENDPOINTS = {
   // body: { connectionId, status }. POST.
   CONNECTION_ACTION: `${CONNECTIONS}/change-status`,
 
+  // Requests used/limit/remaining in the current billing window (Membership screen). GET.
+  CONNECTION_USAGE: `${CONNECTIONS}/usage`,
+
   // ----- Deal Rooms ----- (Bridge-Server: /api/v1/deal-rooms + /:id/messages, JWT)
   // List the current user's deal rooms. GET. Returns flat requester_*/recipient_* rows
   // (each with `archived_at`). Pass `?archived=true` for the caller's archived rooms.

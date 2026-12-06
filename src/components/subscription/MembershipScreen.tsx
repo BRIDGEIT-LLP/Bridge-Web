@@ -6,6 +6,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { getInvoices, cancelSubscription } from "@/services/subscription.service";
+import { fetchConnectionUsage, type ConnectionUsage } from "@/services/connections.service";
 import { ReferralCard } from "./ReferralCard";
 import type { SubscriptionInvoice, UserSubscriptionData } from "@/types/api.types";
 import type { ApiError } from "@/lib/axios";
@@ -35,6 +36,29 @@ const formatInr = (amount: number) =>
     amount
   );
 
+const MONTH_ABBREVIATIONS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+];
+
+/** Parses the backend's "dd MMM yyyy" date strings (e.g. "11 Dec 2026") back into a Date. */
+const parseDdMmmYyyy = (value: string): Date | null => {
+  const match = /^(\d{1,2}) (\w{3}) (\d{4})$/.exec(value.trim());
+  if (!match) return null;
+  const monthIndex = MONTH_ABBREVIATIONS.indexOf(match[2]);
+  if (monthIndex === -1) return null;
+  return new Date(Number(match[3]), monthIndex, Number(match[1]));
+};
+
+/** Whole calendar days between today and the given "dd MMM yyyy" date string, or null if unparseable. */
+const daysUntil = (value: string): number | null => {
+  const target = parseDdMmmYyyy(value);
+  if (!target) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  target.setHours(0, 0, 0, 0);
+  return Math.round((target.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+};
+
 const INVOICE_STATUS_STYLES: Record<SubscriptionInvoice["status"], string> = {
   success: "bg-green-100 text-green-700",
   pending: "bg-amber-100 text-amber-700",
@@ -53,6 +77,22 @@ export function MembershipScreen({
   const [invoices, setInvoices] = useState<SubscriptionInvoice[]>([]);
   const [loadingInvoices, setLoadingInvoices] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [usage, setUsage] = useState<ConnectionUsage | null>(null);
+
+  // FRD §3.9 "Expiring Soon": a distinct warning once 3 or fewer days remain
+  // on a trial, or 7 or fewer days remain on a paid (non-cancelling)
+  // membership — narrower than the always-shown trial banner below, which
+  // just states the trial's end date regardless of how close it is.
+  const daysRemaining = daysUntil(subscription.end_date);
+  const isTrialExpiringSoon =
+    subscription.status === "trial" && daysRemaining !== null && daysRemaining <= 3 && daysRemaining >= 0;
+  const isActiveExpiringSoon =
+    subscription.status === "active" &&
+    !subscription.cancel_at_period_end &&
+    daysRemaining !== null &&
+    daysRemaining <= 7 &&
+    daysRemaining >= 0;
+  const isExpiringSoon = isTrialExpiringSoon || isActiveExpiringSoon;
 
   useEffect(() => {
     const load = async () => {
@@ -65,6 +105,14 @@ export function MembershipScreen({
       }
     };
     load();
+  }, []);
+
+  useEffect(() => {
+    // Best-effort — "requests used" is a nice-to-have stat on this screen,
+    // not something that should block the rest of it from rendering.
+    fetchConnectionUsage()
+      .then(setUsage)
+      .catch(() => setUsage(null));
   }, []);
 
   const handleCancel = async () => {
@@ -129,7 +177,38 @@ export function MembershipScreen({
         </div>
       )}
 
-      {subscription.status === "trial" && (
+      {isExpiringSoon && (
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:flex-row sm:items-center sm:justify-between">
+          <span className="flex items-start gap-3">
+            <Icon name="warning" size={18} className="mt-0.5 shrink-0" />
+            <span>
+              <span className="font-semibold">Expiring soon</span> — your{" "}
+              {subscription.status === "trial" ? "Discovery trial" : "membership"}{" "}
+              {daysRemaining === 0 ? (
+                <>
+                  ends <span className="font-semibold">today</span>
+                </>
+              ) : (
+                <>
+                  ends in{" "}
+                  <span className="font-semibold">
+                    {daysRemaining} day{daysRemaining === 1 ? "" : "s"}
+                  </span>
+                </>
+              )}
+              , on <span className="font-semibold">{subscription.end_date}</span>.{" "}
+              {subscription.status === "trial"
+                ? "Become a member to keep full access after it ends."
+                : "Renew to avoid losing access."}
+            </span>
+          </span>
+          <Button onClick={onSwitchPlan} className="shrink-0">
+            {subscription.status === "trial" ? "Become a member" : "Renew now"}
+          </Button>
+        </div>
+      )}
+
+      {subscription.status === "trial" && !isExpiringSoon && (
         <div className="mb-6 flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 sm:flex-row sm:items-center sm:justify-between">
           <span className="flex items-start gap-3">
             <Icon name="stars" size={18} className="mt-0.5 shrink-0" />
@@ -202,6 +281,16 @@ export function MembershipScreen({
                   {subscription.cancel_at_period_end ? "Off" : "On"}
                 </p>
               </div>
+              {usage && (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+                    Requests used
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-on-surface">
+                    {usage.requestsUsed} / {usage.requestsLimit}
+                  </p>
+                </div>
+              )}
             </div>
 
             {subscription.status === "active" && (

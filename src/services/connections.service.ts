@@ -155,3 +155,29 @@ export async function actOnConnection(
   const { data } = await api.put<ConnectionActionResponse>(API_ENDPOINTS.CONNECTION_ACTION, body);
   return data;
 }
+
+/** Requests used/limit/remaining in the current billing window (Membership screen). GET. */
+export interface ConnectionUsage {
+  requestsUsed: number;
+  requestsLimit: number;
+  requestsRemaining: number;
+}
+
+export async function fetchConnectionUsage(): Promise<ConnectionUsage | null> {
+  const { data } = await api.get<{
+    data?: { requests_used?: number; requests_limit?: number; requests_remaining?: number };
+  }>(API_ENDPOINTS.CONNECTION_USAGE);
+  // Checks requests_limit specifically, not just whether `data.data` exists —
+  // a present-but-empty object (`data: {}`) would otherwise still slip past a
+  // bare `!data.data` check and fall through to the `?? 0` defaults below,
+  // which is exactly the misleading "0 / 0" this guard exists to avoid.
+  // requests_limit is the one field that's never legitimately absent from a
+  // real response (every user has *some* limit, even if it's 0), so its
+  // absence is the reliable signal that this wasn't a real payload.
+  if (typeof data.data?.requests_limit !== "number") return null;
+  return {
+    requestsUsed: data.data.requests_used ?? 0,
+    requestsLimit: data.data.requests_limit ?? 0,
+    requestsRemaining: data.data.requests_remaining ?? 0,
+  };
+}
