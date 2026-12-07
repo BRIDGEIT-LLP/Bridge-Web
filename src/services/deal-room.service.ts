@@ -22,6 +22,7 @@ import { getCurrentUserId } from "@/lib/jwt";
 import { stageIndexFromValue } from "@/components/dashboard/deal-room/deal-room-meta";
 import type {
   B2BTermSheet,
+  DealActivityEvent,
   DealAttachment,
   DealFundingOffer,
   DealMessage,
@@ -61,6 +62,8 @@ export interface RawRoom {
   // renders a state if that column is ever added.
   requester_state?: string;
   requester_country?: string;
+  requester_city?: string | null;
+  requester_is_verified?: boolean | null;
   requester_profile_photo?: string | null;
   /** UUID of the recipient user. */
   recipient_user_id: string;
@@ -74,6 +77,15 @@ export interface RawRoom {
   recipient_company_name?: string;
   recipient_state?: string;
   recipient_country?: string;
+  recipient_city?: string | null;
+  recipient_is_verified?: boolean | null;
+  /** Newest chat item (text or media) — null when the room has no messages yet. */
+  last_message_sender_user_id?: string | null;
+  last_message_sender_first_name?: string | null;
+  last_message_text?: string | null;
+  last_message_type?: string | null;
+  last_message_file_name?: string | null;
+  last_message_at?: string | null;
   /** Storage key for the recipient's profile picture (`user.profile_photo`). */
   recipient_profile_photo?: string | null;
 }
@@ -139,6 +151,8 @@ export function toDealRoom(raw: RawRoom): DealRoom {
         company: raw.recipient_company_name ?? "",
         state: raw.recipient_state ?? "",
         country: raw.recipient_country ?? "",
+        city: raw.recipient_city ?? "",
+        isVerified: !!raw.recipient_is_verified,
         role: raw.recipient_role_code,
         photoKey: raw.recipient_profile_photo,
       }
@@ -150,6 +164,8 @@ export function toDealRoom(raw: RawRoom): DealRoom {
         company: raw.requester_company_name ?? "",
         state: raw.requester_state ?? "",
         country: raw.requester_country ?? "",
+        city: raw.requester_city ?? "",
+        isVerified: !!raw.requester_is_verified,
         role: raw.requester_role_code,
         photoKey: raw.requester_profile_photo,
       };
@@ -170,6 +186,8 @@ export function toDealRoom(raw: RawRoom): DealRoom {
       company: cp.company,
       state: cp.state,
       country: cp.country,
+      city: cp.city,
+      isVerified: cp.isVerified,
       role: normalizeRole(cp.role) ?? "startup",
       photoKey: cp.photoKey ?? null,
     },
@@ -177,9 +195,21 @@ export function toDealRoom(raw: RawRoom): DealRoom {
     isArchived: raw.archived_at != null,
     stage: stageIndexFromValue(raw.deal_room_stage),
     lastActivityNote: "",
-    lastActivityAt: raw.deal_room_created_at ?? "",
+    createdAt: raw.deal_room_created_at ?? "",
+    lastActivityAt: raw.last_message_at ?? raw.deal_room_created_at ?? "",
     unread: 0,
     messages: [], // populated separately via fetchDealRoomMessages
+    lastMessage: raw.last_message_at
+      ? {
+          mine: me != null && me === raw.last_message_sender_user_id,
+          senderName: raw.last_message_sender_first_name ?? "",
+          text:
+            raw.last_message_type && raw.last_message_type !== "TEXT"
+              ? raw.last_message_text?.trim() || `Shared a file: ${raw.last_message_file_name ?? "attachment"}`
+              : (raw.last_message_text ?? ""),
+          at: raw.last_message_at,
+        }
+      : null,
   };
 }
 
@@ -198,8 +228,9 @@ function timelineMessageId(raw: RawMessage): string {
 /** Normalize one raw message into a UI DealMessage. Exported for the socket handler. */
 export function normalizeMessage(raw: RawMessage): DealMessage {
   const me = getCurrentUserId();
-  // Both me and raw.sender_user_id are now UUID strings.
-  const mine = me != null && raw.sender_user_id === me;
+  // The files endpoint only returns the nested `sender` (no top-level sender_user_id),
+  // so fall back to sender.id — otherwise your own files never read "You".
+  const mine = me != null && (raw.sender_user_id ?? raw.sender?.id) === me;
   const attachment: DealAttachment | undefined = raw.attachment_file_name
     ? {
         messageId: String(raw.id),
@@ -253,6 +284,28 @@ export async function archiveDealRoom(id: string): Promise<void> {
 /** Unarchive a deal room for the current user (restores it to Active/Closed). PUT. */
 export async function unarchiveDealRoom(id: string): Promise<void> {
   await api.put(API_ENDPOINTS.DEAL_ROOM_UNARCHIVE(id));
+}
+
+/** Raw row from `GET /deal-rooms/:id/activity`. */
+interface RawActivity {
+  type: DealActivityEvent["type"];
+  at: string;
+  actor_user_id: string | null;
+  actor_first_name: string | null;
+  detail: string | null;
+}
+
+/** The room's merged activity timeline, newest first. GET. */
+export async function fetchDealRoomActivity(id: string): Promise<DealActivityEvent[]> {
+  const me = getCurrentUserId();
+  const { data } = await api.get<{ data?: RawActivity[] }>(API_ENDPOINTS.DEAL_ROOM_ACTIVITY(id));
+  return (data.data ?? []).map((row) => ({
+    type: row.type,
+    at: row.at,
+    byMe: me != null && row.actor_user_id === me,
+    actorName: row.actor_first_name ?? "",
+    detail: row.detail ?? "",
+  }));
 }
 
 /** Fetch a room's message history (returned newest-first; reversed to chronological). */
@@ -543,9 +596,8 @@ export async function updateMeeting(meetingId: string, payload: UpdateMeetingPay
 }
 
 // ---- Funding Offer (Stage 2: Negotiation) ----------------------------------------
-// Backend does not exist yet — fetchCurrentFundingOffer is a placeholder GET that
-// fails soft (returns null) until Bridge-Server implements it. Create/Accept/Reject/
-// Counter are socket-only (see useDealRoomSocket.ts) — never REST POSTs.
+// Create/Accept/Reject/Counter are socket-only (see useDealRoomSocket.ts) — never REST
+// POSTs; the offer list is a plain GET.
 
 /** A joined user reference on an offer row (`offeredBy` / `recipient` / `respondedBy`). */
 interface RawOfferUser {
@@ -613,12 +665,10 @@ export function normalizeFundingOffer(raw: RawFundingOffer): DealFundingOffer {
   };
 }
 
-/** The currently actionable funding offer for a room — the live Pending row if a
- *  negotiation is underway, else the latest row (Accepted/Rejected/Draft), or null if
- *  none exists yet. GET /deal-rooms/:id/offers/current. */
-export async function fetchCurrentFundingOffer(dealRoomId: string): Promise<DealFundingOffer | null> {
+/** The caller's own unsent funding-offer draft for a room, or null. GET /deal-rooms/:id/offers/draft. */
+export async function fetchFundingOfferDraft(dealRoomId: string): Promise<DealFundingOffer | null> {
   const { data } = await api.get<{ data?: RawFundingOffer | null }>(
-    API_ENDPOINTS.DEAL_ROOM_FUNDING_OFFER_CURRENT(dealRoomId),
+    API_ENDPOINTS.DEAL_ROOM_FUNDING_OFFER_DRAFT(dealRoomId),
   );
   return data.data ? normalizeFundingOffer(data.data) : null;
 }

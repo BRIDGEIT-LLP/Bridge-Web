@@ -3,8 +3,7 @@
  * pipeline, formatting). Local to the deal-room folder so the demo deletes cleanly.
  */
 
-import type { StatusMeta } from "@/components/dashboard/kyc-status";
-import type { DealRoom, DealRoomStatus, DealRoomTab, FundingOfferStatus } from "./types";
+import type { DealRoom, DealRoomStatus, DealRoomTab } from "./types";
 
 /** The list toggle buckets — ACTIVE also includes PAUSED rooms. */
 export const DEAL_TABS: { key: DealRoomTab; label: string; shortLabel: string }[] = [
@@ -32,18 +31,8 @@ export const DEAL_STATUS_BADGE: Record<DealRoomStatus, { label: string; classNam
   CLOSED: { label: "Closed", className: "bg-surface-container-highest text-on-surface-variant" },
 };
 
-/** Monochrome status pill meta for a funding offer, reusing the platform-wide
- *  StatusPill convention from kyc-status.tsx (no status colors, per theme). */
-export const FUNDING_OFFER_STATUS_META: Record<FundingOfferStatus, StatusMeta> = {
-  Draft: { label: "Draft", icon: "edit_note" },
-  Pending: { label: "Pending", icon: "schedule" },
-  Accepted: { label: "Accepted", icon: "task_alt" },
-  Rejected: { label: "Rejected", icon: "cancel" },
-  Countered: { label: "Countered", icon: "swap_horiz" },
-};
-
 /** The fixed 4-step deal pipeline rendered by the chat page's stage stepper. */
-export const DEAL_STAGES = ["Initial Connection", "Negotiation", "Due Diligence", "Closing"] as const;
+export const DEAL_STAGES = ["Introduction", "Negotiation", "Due diligence", "Closing"] as const;
 export const DEAL_STAGE_VALUES = ["Initial Connection", "Negotiation", "Due Diligence", "Closed"] as const;
 
 /** Map a backend stage string to its stepper index. Tries the room-stage enum
@@ -62,6 +51,24 @@ export function stageIndexFromValue(value: string | null | undefined): number {
  *  on the last stage (nothing further to request). */
 export function nextStageValue(currentIndex: number): string | undefined {
   return DEAL_STAGE_VALUES[currentIndex + 1];
+}
+
+/** One-line guidance under the stage bar, per stage (same index as `DEAL_STAGES`).
+ *  `offersLabel` is what lives in the Offers tab for this viewer (offers vs term sheet).
+ *  TODO(content): placeholder copy — confirm the wording with the designer. */
+export function stageHint(stage: number, isB2B: boolean): string {
+  switch (stage) {
+    case 0:
+      return "Get to know each other. Share context, and move on once you both want to talk terms.";
+    case 1:
+      return isB2B
+        ? "Agree the terms. The shared term sheet lives in the Offers tab."
+        : "Agree the terms. For investments, offers and counter-offers live in the Offers tab.";
+    case 2:
+      return "The document vault is open. Every download is watermarked with the downloader's name, company and time.";
+    default:
+      return "Finalise the deal. Export the conversation from the side panel for your records.";
+  }
 }
 
 /** Fixed reason options for the "Close Deal" confirmation dropdown. */
@@ -132,4 +139,31 @@ export function initials(name: string): string {
     .slice(0, 2)
     .map((p) => p[0]!.toUpperCase())
     .join("");
+}
+
+/** Trim a number to at most `maxDecimals` places, dropping trailing zeros ("5", "8.5"). */
+const trimNumber = (n: number, maxDecimals: number) => String(Number(n.toFixed(maxDecimals)));
+
+/**
+ * Compact money for offers: INR as "₹5 Cr" / "₹12.5 L" (the platform's audience reads
+ * lakh/crore), any other currency through Intl ("$5M"). `maxDecimals` caps the precision —
+ * derived figures like valuation are rounded harder than amounts the user typed.
+ */
+export function formatMoney(amount: number, currency: string, maxDecimals = 2): string {
+  const abs = Math.abs(amount);
+  if (currency === "INR") {
+    if (abs >= 1e7) return `₹${trimNumber(amount / 1e7, maxDecimals)} Cr`;
+    if (abs >= 1e5) return `₹${trimNumber(amount / 1e5, maxDecimals)} L`;
+    return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: maxDecimals })}`;
+  }
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      notation: abs >= 1e6 ? "compact" : "standard",
+      maximumFractionDigits: maxDecimals,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount.toLocaleString()}`; // unknown currency code
+  }
 }

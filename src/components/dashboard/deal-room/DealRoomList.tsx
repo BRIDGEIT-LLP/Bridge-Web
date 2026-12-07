@@ -23,7 +23,7 @@ export function DealRoomList({ rooms, onOpen, loading, error, onRetry }: DealRoo
       emptyText="No deal rooms here yet."
       onRetry={onRetry}
     >
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         {rooms.map((room) => (
           <DealRoomListCard key={room.id} room={room} onOpen={onOpen} />
         ))}

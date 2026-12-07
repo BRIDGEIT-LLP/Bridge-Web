@@ -68,8 +68,10 @@ export interface FundingOfferEmitPayload {
 
 /** Translate the frontend-friendly emit payload into Bridge-Server's `deal_room_offer`
  *  wire field names (investmentAmount/equityPercentage/termsConditions/supportingNotes). */
-function toOfferWirePayload(payload: FundingOfferEmitPayload) {
+function toOfferWirePayload(payload: FundingOfferEmitPayload, draftId?: string) {
   return {
+    // Sending/saving over an existing draft updates and (for send) promotes THAT row.
+    ...(draftId ? { offerId: Number(draftId) } : {}),
     currency: payload.currency,
     investmentAmount: payload.amount,
     equityPercentage: payload.equityPercent,
@@ -125,6 +127,8 @@ interface DealRoomSocketHandlers {
   onFundingOfferCreated?: (offer: DealFundingOffer) => void;
   /** Fired once a pending funding offer is accepted/rejected. */
   onFundingOfferResponded?: (payload: { offerId: string; decision: "Accepted" | "Rejected" }) => void;
+  /** Fired when my own draft was saved (the server acks the sender only). */
+  onFundingOfferDraftSaved?: (offer: DealFundingOffer) => void;
   /** Fired whenever either side saves an edit to the B2B term sheet — including my
    *  own, echoed back, so every open tab shows the latest version live. */
   onTermSheetUpdated?: (sheet: B2BTermSheet) => void;
@@ -262,6 +266,9 @@ export function useDealRoomSocket(dealRoomId: string, handlers: DealRoomSocketHa
     socket.on("offer_countered", (raw: RawFundingOffer) => {
       handlersRef.current.onFundingOfferCreated?.(normalizeFundingOffer(raw));
     });
+    socket.on("offer_draft_saved", (raw: RawFundingOffer) => {
+      handlersRef.current.onFundingOfferDraftSaved?.(normalizeFundingOffer(raw));
+    });
     socket.on("offer_responded", (raw: RawFundingOffer) => {
       const offer = normalizeFundingOffer(raw);
       handlersRef.current.onFundingOfferResponded?.({
@@ -349,8 +356,14 @@ export function useDealRoomSocket(dealRoomId: string, handlers: DealRoomSocketHa
 
   /** Send a NEW funding offer (investor → founder only — enforced server-side). No
    *  optimistic state — the server broadcasts `offer_received` back to the room. */
-  const createFundingOffer = (payload: FundingOfferEmitPayload) => {
-    socketRef.current?.emit("send_offer", { dealRoomId, ...toOfferWirePayload(payload) });
+  const createFundingOffer = (payload: FundingOfferEmitPayload, draftId?: string) => {
+    socketRef.current?.emit("send_offer", { dealRoomId, ...toOfferWirePayload(payload, draftId) });
+  };
+
+  /** Save the offer as a private draft (investor only). Pass `draftId` to update an
+   *  existing draft instead of creating another. The server acks with `offer_draft_saved`. */
+  const saveFundingOfferDraft = (payload: FundingOfferEmitPayload, draftId?: string) => {
+    socketRef.current?.emit("save_offer_draft", { dealRoomId, ...toOfferWirePayload(payload, draftId) });
   };
 
   /** Accept/reject a pending funding offer (only the recipient may call this —
@@ -384,6 +397,7 @@ export function useDealRoomSocket(dealRoomId: string, handlers: DealRoomSocketHa
     requestNextStage,
     respondStageUpdate,
     createFundingOffer,
+    saveFundingOfferDraft,
     respondFundingOffer,
     counterFundingOffer,
     updateTermSheet,
