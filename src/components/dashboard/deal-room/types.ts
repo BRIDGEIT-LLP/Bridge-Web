@@ -35,6 +35,10 @@ export interface DealCounterparty {
    *  `country`) — always blank until the backend adds one; formatLocation() skips it. */
   state?: string;
   country?: string;
+  /** `user.city` — shown beside the company on the list card. */
+  city?: string;
+  /** Company KYC-verified by Bridge — drives the "Verified" pill. */
+  isVerified?: boolean;
   role: Role;
   /** Stored profile-picture key (`user.profile_photo`); undefined = show initials. */
   photoKey?: string | null;
@@ -164,7 +168,7 @@ export interface DealFundingOffer {
   respondedAt?: string | null;
 }
 
-/** Create/counter funding-offer form values (FundingOfferDrawer). */
+/** Create/counter funding-offer form values (FundingOfferModal). */
 export interface FundingOfferFormValues {
   amount: string;
   currency: string;
@@ -204,6 +208,42 @@ export interface TermSheetFormValues {
   supplyLogisticsTerms: string;
 }
 
+/** Preview of the newest chat item in a room, for the list card. */
+export interface DealLastMessage {
+  /** True when the logged-in user sent it (rendered as "You"). */
+  mine: boolean;
+  /** Sender's first name (counterparty side). */
+  senderName: string;
+  /** Text body, or a "Shared a file" style summary for media. */
+  text: string;
+  at: string;
+}
+
+/** One row of the Activity tab (`GET /deal-rooms/:id/activity`). */
+export interface DealActivityEvent {
+  type:
+    | "ROOM_CREATED"
+    | "STAGE_REQUESTED"
+    | "STAGE_ACCEPTED"
+    | "STAGE_REJECTED"
+    | "OFFER_SENT"
+    | "OFFER_COUNTERED"
+    | "OFFER_ACCEPTED"
+    | "OFFER_REJECTED"
+    | "TERM_SHEET_UPDATED"
+    | "MEETING_SCHEDULED"
+    | "FILE_SHARED"
+    | "ROOM_CLOSED";
+  /** ISO timestamp. */
+  at: string;
+  /** True when the logged-in user did it (rendered as "You"). */
+  byMe: boolean;
+  /** Actor's first name; empty for system events (room created). */
+  actorName: string;
+  /** Type-specific extra: stage value, offer summary, file name, meeting title, ... */
+  detail: string;
+}
+
 /** One deal room = an accepted connection the two parties are progressing. */
 export interface DealRoom {
   id: string;
@@ -225,4 +265,8 @@ export interface DealRoom {
   /** ISO timestamp of the most recent activity. */
   lastActivityAt: string;
   messages: DealMessage[];
+  /** ISO timestamp the room was created (the connection was accepted). */
+  createdAt?: string;
+  /** Newest chat item, if the room has any messages yet (list endpoint only). */
+  lastMessage?: DealLastMessage | null;
 }
