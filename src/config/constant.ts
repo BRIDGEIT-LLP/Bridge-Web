@@ -323,6 +323,10 @@ export const API_ENDPOINTS = {
   SUBSCRIPTION_MY: `${SUBSCRIPTIONS}/my`,
   // Fetch the authenticated user's payment/invoice history (GET).
   SUBSCRIPTION_INVOICES: `${SUBSCRIPTIONS}/invoices`,
+  // Full detail for one invoice: seller, billed-to, line items, totals (GET).
+  SUBSCRIPTION_INVOICE_DETAIL: (transactionId: number) => `${SUBSCRIPTIONS}/invoices/${transactionId}`,
+  // Download that invoice as a PDF attachment (GET) — fetch with responseType: "blob".
+  SUBSCRIPTION_INVOICE_PDF: (transactionId: number) => `${SUBSCRIPTIONS}/invoices/${transactionId}/pdf`,
   // Stop auto-renewal at the end of the current period (POST).
   SUBSCRIPTION_CANCEL: `${SUBSCRIPTIONS}/cancel`,
   // Fetch the authenticated user's referral code + who they've referred (GET).
