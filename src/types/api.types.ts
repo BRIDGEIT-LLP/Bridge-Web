@@ -1430,9 +1430,13 @@ export interface UserSubscriptionResponse {
 /** One row returned by GET /api/v1/subscriptions/invoices. */
 export interface SubscriptionInvoice {
   transaction_id: number;
+  /** Only set once this payment succeeded — null for pending/failed/refunded rows. */
+  invoice_number: string | null;
   plan_name: string | null;
   billing_cycle: "monthly" | "yearly";
   amount: number;
+  base_amount: number | null;
+  gst_amount: number | null;
   currency: string;
   status: "pending" | "success" | "failed" | "refunded";
   payment_method: string | null;
@@ -1446,6 +1450,34 @@ export interface SubscriptionInvoicesResponse {
   success?: boolean;
   message?: string;
   data?: SubscriptionInvoice[];
+}
+
+/** Full detail for one invoice — GET /api/v1/subscriptions/invoices/:transactionId. */
+export interface SubscriptionInvoiceDetail {
+  invoice_number: string;
+  paid_at: string | null;
+  seller: {
+    name: string;
+    address: string;
+    gstin: string | null;
+  };
+  billed_to: {
+    company_name: string | null;
+    address: string | null;
+  };
+  description: string;
+  base_amount: number;
+  gst_percent_applied: number | null;
+  gst_amount: number;
+  total_amount: number;
+  currency: string;
+}
+
+/** Envelope returned by GET /api/v1/subscriptions/invoices/:transactionId. */
+export interface SubscriptionInvoiceDetailResponse {
+  success?: boolean;
+  message?: string;
+  data?: SubscriptionInvoiceDetail;
 }
 
 /** Data returned by POST /api/v1/subscriptions/cancel. */

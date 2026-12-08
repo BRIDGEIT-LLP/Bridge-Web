@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { getInvoices, cancelSubscription } from "@/services/subscription.service";
 import { fetchConnectionUsage, type ConnectionUsage } from "@/services/connections.service";
 import { ReferralCard } from "./ReferralCard";
+import { InvoiceDetailModal } from "./InvoiceDetailModal";
 import type { SubscriptionInvoice, UserSubscriptionData } from "@/types/api.types";
 import type { ApiError } from "@/lib/axios";
 
@@ -78,6 +79,7 @@ export function MembershipScreen({
   const [loadingInvoices, setLoadingInvoices] = useState(true);
   const [cancelling, setCancelling] = useState(false);
   const [usage, setUsage] = useState<ConnectionUsage | null>(null);
+  const [openInvoiceId, setOpenInvoiceId] = useState<number | null>(null);
 
   // FRD §3.9 "Expiring Soon": a distinct warning once 3 or fewer days remain
   // on a trial, or 7 or fewer days remain on a paid (non-cancelling)
@@ -327,24 +329,41 @@ export function MembershipScreen({
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                      <th className="pb-2">Date</th>
                       <th className="pb-2">Plan</th>
+                      <th className="pb-2">From</th>
+                      <th className="pb-2">To</th>
                       <th className="pb-2">Amount</th>
-                      <th className="pb-2">Status</th>
+                      <th className="pb-2">Invoice</th>
                     </tr>
                   </thead>
                   <tbody>
                     {invoices.map((invoice) => (
                       <tr key={invoice.transaction_id} className="border-t border-outline-variant/10">
-                        <td className="py-3 text-on-surface">{invoice.paid_at ?? invoice.created_at}</td>
-                        <td className="py-3 text-on-surface">{invoice.plan_name ?? "—"}</td>
+                        <td className="py-3 text-on-surface">
+                          {invoice.plan_name ?? "—"}
+                          {invoice.status !== "success" && (
+                            <span
+                              className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${INVOICE_STATUS_STYLES[invoice.status]}`}
+                            >
+                              {invoice.status}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 text-on-surface">{invoice.created_at}</td>
+                        <td className="py-3 text-on-surface">{invoice.paid_at ?? "—"}</td>
                         <td className="py-3 text-on-surface">{formatInr(invoice.amount)}</td>
                         <td className="py-3">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${INVOICE_STATUS_STYLES[invoice.status]}`}
-                          >
-                            {invoice.status}
-                          </span>
+                          {invoice.invoice_number ? (
+                            <button
+                              type="button"
+                              onClick={() => setOpenInvoiceId(invoice.transaction_id)}
+                              className="font-semibold text-primary underline-offset-2 hover:underline"
+                            >
+                              {invoice.invoice_number}
+                            </button>
+                          ) : (
+                            <span className="text-on-surface-variant">—</span>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -373,6 +392,8 @@ export function MembershipScreen({
           </div>
         </div>
       </div>
+
+      <InvoiceDetailModal transactionId={openInvoiceId} onClose={() => setOpenInvoiceId(null)} />
     </div>
   );
 }
