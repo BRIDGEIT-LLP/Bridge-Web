@@ -393,7 +393,9 @@ export function MembershipScreen({
         </div>
       </div>
 
-      <InvoiceDetailModal transactionId={openInvoiceId} onClose={() => setOpenInvoiceId(null)} />
+      {/* key forces a fresh instance per invoice — avoids any chance of stale
+          data from a previous invoice flashing before the new one loads. */}
+      <InvoiceDetailModal key={openInvoiceId ?? "closed"} transactionId={openInvoiceId} onClose={() => setOpenInvoiceId(null)} />
     </div>
   );
 }

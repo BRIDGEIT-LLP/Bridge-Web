@@ -29,7 +29,10 @@ const DOWNLOAD_BTN =
  *  Membership screen's "History and invoices" table. */
 export function InvoiceDetailModal({ transactionId, onClose }: InvoiceDetailModalProps) {
   const [invoice, setInvoice] = useState<SubscriptionInvoiceDetail | null>(null);
-  const [loading, setLoading] = useState(false);
+  // Starts true (not false) so the very first render after opening shows the
+  // spinner, not a flash of "Couldn't load this invoice" before this effect
+  // has had a chance to run.
+  const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
@@ -38,11 +41,25 @@ export function InvoiceDetailModal({ transactionId, onClose }: InvoiceDetailModa
       setInvoice(null);
       return;
     }
+    // Guards against a slow response from a previous id (or an unmount)
+    // overwriting state for whatever id/instance is current by the time it
+    // resolves — paired with MembershipScreen mounting this component with
+    // `key={openInvoiceId}`, so switching ids always starts a fresh instance.
+    let ignore = false;
     setLoading(true);
     getInvoiceDetail(transactionId)
-      .then(setInvoice)
-      .catch(() => toast.error("Failed to load the invoice."))
-      .finally(() => setLoading(false));
+      .then((data) => {
+        if (!ignore) setInvoice(data);
+      })
+      .catch(() => {
+        if (!ignore) toast.error("Failed to load the invoice.");
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
   }, [transactionId]);
 
   const handleDownload = async () => {
