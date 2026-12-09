@@ -978,6 +978,8 @@ export interface ExploreMatch {
   short_bio: string | null;
   country: string | null;
   continent: string | null;
+  /** State the member is based in (required at registration). */
+  state?: string | null;
   /** Sector tags shown as chips. */
   primary_sector: string[];
   /** AI-generated explanation of why this profile was matched. */
@@ -988,6 +990,14 @@ export interface ExploreMatch {
   company_email?: string | null;
   country_code?: string | null;
   mobile_number?: string | null;
+  /** When the matched user joined (ISO string); drives the "Newest member" sort. */
+  created_at?: string | null;
+
+  // ---- startup-specific (present when role === "STARTUP") ----
+  funding_stage?: string | null;
+  funding_ask_amt_min?: number;
+  funding_ask_amt_max?: number;
+  startup_intent?: string | null;
 
   // ---- investor-specific (present when role === "INVESTOR") ----
   ticket_size_amt_min?: number;
