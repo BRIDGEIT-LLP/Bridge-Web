@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Icon } from "@/components/ui/Icon";
+import { NEGOTIATION_STAGE } from "./deal-room-meta";
 import { Drawer } from "@/components/ui/Drawer";
 import { AsyncState } from "@/components/ui/AsyncState";
 import { Input } from "@/components/ui/input";
@@ -535,10 +536,10 @@ export function DealSidePanel({
 
   // Funding offers are a Negotiation-stage activity: the card shows from Negotiation on
   // (view-only afterwards), but offers can only be created/actioned WHILE in Negotiation —
-  // once the deal moves to Due Diligence they're locked (server-enforced too). Mirrors the
+  // once the deal moves to Closed they're locked (server-enforced too). Mirrors the
   // B2B term-sheet gating above.
-  const canShowFundingOffer = (role === "startup" || role === "investor") && room.stage >= 1;
-  const canEditFundingOffer = canShowFundingOffer && room.stage === 1;
+  const canShowFundingOffer = (role === "startup" || role === "investor") && room.stage >= NEGOTIATION_STAGE;
+  const canEditFundingOffer = canShowFundingOffer && room.stage === NEGOTIATION_STAGE;
 
   // B2B Term Sheet card — visible only to b2b_enterprise. Same load/refresh-key
   // pattern as Funding Offer above.
@@ -559,9 +560,9 @@ export function DealSidePanel({
 
   // The term sheet appears once negotiation starts and stays visible (read-only) for
   // the rest of the deal's life, but can only be EDITED while still on Negotiation —
-  // once Due Diligence begins, the terms are locked for both parties (server-enforced too).
-  const canShowTermSheet = isB2BRoom && room.stage >= 1;
-  const canEditTermSheet = isB2BRoom && room.stage === 1;
+  // once the deal is Closed, the terms are locked for both parties (server-enforced too).
+  const canShowTermSheet = isB2BRoom && room.stage >= NEGOTIATION_STAGE;
+  const canEditTermSheet = isB2BRoom && room.stage === NEGOTIATION_STAGE;
 
   return (
     <>

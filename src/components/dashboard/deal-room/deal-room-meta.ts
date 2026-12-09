@@ -32,8 +32,12 @@ export const DEAL_STATUS_BADGE: Record<DealRoomStatus, { label: string; classNam
 };
 
 /** The fixed 4-step deal pipeline rendered by the chat page's stage stepper. */
-export const DEAL_STAGES = ["Introduction", "Negotiation", "Due diligence", "Closing"] as const;
-export const DEAL_STAGE_VALUES = ["Initial Connection", "Negotiation", "Due Diligence", "Closed"] as const;
+export const DEAL_STAGES = ["Introduction", "Due diligence", "Negotiation", "Closing"] as const;
+export const DEAL_STAGE_VALUES = ["Initial Connection", "Due Diligence", "Negotiation", "Closed"] as const;
+
+/** Index of the Due diligence / Negotiation steps in the pipeline above. */
+export const DUE_DILIGENCE_STAGE = 1;
+export const NEGOTIATION_STAGE = 2;
 
 /** Map a backend stage string to its stepper index. Tries the room-stage enum
  *  (`DEAL_STAGE_VALUES`) first, then falls back to the display label (`DEAL_STAGES`) —
@@ -61,11 +65,11 @@ export function stageHint(stage: number, isB2B: boolean): string {
     case 0:
       return "Get to know each other. Share context, and move on once you both want to talk terms.";
     case 1:
+      return "The document vault is open. Every download is watermarked with the downloader's name, company and time.";
+    case 2:
       return isB2B
         ? "Agree the terms. The shared term sheet lives in the Offers tab."
         : "Agree the terms. For investments, offers and counter-offers live in the Offers tab.";
-    case 2:
-      return "The document vault is open. Every download is watermarked with the downloader's name, company and time.";
     default:
       return "Finalise the deal. Export the conversation from the side panel for your records.";
   }
@@ -89,13 +93,13 @@ export const CLOSE_DEAL_REASONS = [
  *  TODO(content): placeholder text — swap in the real per-stage descriptions. */
 export const DEAL_STAGE_INFO: string[] = [
   "Initial Connection: Secure messaging is activated after the connection is accepted. Introduce yourselves, exchange contact details, and schedule an initial meeting if needed.",
-  "Negotiation: Discuss commercial terms such as pricing, equity, valuation, or supply agreements. Track offers, counter-offers, and term sheet updates.",
   "Due Diligence: Securely share confidential documents with role-based access. Downloaded files are watermarked to protect sensitive information.",
+  "Negotiation: Discuss commercial terms such as pricing, equity, valuation, or supply agreements. Track offers, counter-offers, and term sheet updates.",
   "Closing: Finalize legal documents, confirm the transaction, and close the deal. Download a complete summary of the Deal Room activity."
 ];
 
 /** Material Symbols icon name for each `DEAL_STAGES` entry (same order/index). */
-export const DEAL_STAGE_ICONS: string[] = ["handshake", "gavel", "fact_check", "flag_circle"];
+export const DEAL_STAGE_ICONS: string[] = ["handshake", "fact_check", "gavel", "flag_circle"];
 
 /** "2h ago" / "3d ago" style relative time for list rows + message meta. */
 export function relativeTime(iso: string): string {

@@ -7,8 +7,8 @@ import { ExploreView } from "@/components/dashboard/explore/ExploreView";
 import { isUserRole } from "@/lib/roles";
 
 /**
- * Explore — "Shorts Mode" expert discovery. Shows a queue of swipeable profile
- * cards (see `ProfileShortsDeck`). User-roles only: staff hitting this URL directly
+ * Explore — rule-based introductions list. Shows matched profile
+ * cards with filters (see `ExploreView`). User-roles only: staff hitting this URL directly
  * are bounced back to the dashboard, mirroring the guard on the admin pages.
  */
 export default function ExplorePage() {

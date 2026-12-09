@@ -33,8 +33,8 @@ export function DealRoomScreen({
       {/* Page title + intro */}
       <h1 className="font-headline text-xl font-bold tracking-[-0.01em] text-[#1A1F2B]">Deal rooms</h1>
       <p className="mt-4 mb-5 text-[13px] text-[#5B6472]">
-        Each room is private to the two of you. Rooms move through four stages: Introduction, Negotiation, Due
-        diligence, Closing.
+        Each room is private to the two of you. Rooms move through four stages: Introduction, Due
+        diligence, Negotiation, Closing.
       </p>
 
       {/* Active / Closed / Archived toggle */}
