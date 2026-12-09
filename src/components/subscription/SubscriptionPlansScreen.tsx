@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/input";
 import { getSubscriptionPlans, getUserSubscription } from "@/services/subscription.service";
+import { getBusinessCheck } from "@/services/user.service";
 import { payForSubscriptionPlan } from "@/lib/subscriptionCheckout";
 import type { SubscriptionPlan, UserSubscriptionData, VerifyCheckoutPaymentData } from "@/types/api.types";
 import { PaymentConfirmedScreen } from "./PaymentConfirmedScreen";
@@ -73,7 +74,8 @@ export function SubscriptionPlansScreen() {
   const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("upi");
   const [upiId, setUpiId] = useState("");
-  const [gstin, setGstin] = useState("");
+  const [registeredGstin, setRegisteredGstin] = useState<string | null>(null);
+  const [useMyGst, setUseMyGst] = useState(false);
   const [referralCode, setReferralCode] = useState("");
   const [paying, setPaying] = useState(false);
   const [confirmed, setConfirmed] = useState<VerifyCheckoutPaymentData | null>(null);
@@ -98,6 +100,16 @@ export function SubscriptionPlansScreen() {
 
   useEffect(() => {
     load();
+    // GST on file is a nice-to-have for the "Use my GST" checkbox, not a blocker
+    // for the plan picker itself — fetched separately, failures left silent
+    // (keeps the checkbox disabled, same as having no GST on file).
+    getBusinessCheck()
+      .then((res) => {
+        if (res.success && res.data?.is_gst_verified && res.data.gst_number) {
+          setRegisteredGstin(res.data.gst_number);
+        }
+      })
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -227,13 +239,28 @@ export function SubscriptionPlansScreen() {
               )}
 
               <div className="mt-4">
-                <Input
-                  label="GSTIN for the invoice"
-                  optional
-                  placeholder="27AABCU9603R1ZM"
-                  value={gstin}
-                  onChange={(e) => setGstin(e.target.value.toUpperCase())}
-                />
+                <div className="flex items-center justify-between px-1">
+                  <label className="font-label text-xs font-bold tracking-wide text-on-surface-variant">
+                    GSTIN for the invoice
+                  </label>
+                  <label className="flex items-center gap-2 text-sm font-medium text-on-surface">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-outline-variant accent-primary disabled:cursor-not-allowed disabled:opacity-50"
+                      checked={useMyGst}
+                      disabled={!registeredGstin}
+                      onChange={(e) => setUseMyGst(e.target.checked)}
+                    />
+                    Use my GST
+                  </label>
+                </div>
+                <div className="mt-2">
+                  <Input
+                    placeholder={registeredGstin ? undefined : "No GST on file"}
+                    value={useMyGst && registeredGstin ? registeredGstin : ""}
+                    readOnly
+                  />
+                </div>
                 <p className="mt-1 px-1 text-xs text-on-surface-variant">
                   Claim input tax credit on your membership.
                 </p>

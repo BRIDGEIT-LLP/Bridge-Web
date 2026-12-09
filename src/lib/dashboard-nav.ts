@@ -27,7 +27,7 @@ const DISCOVER: NavItem = { key: "discover", label: "Discover", icon: "explore",
 const EXPLORE: NavItem = { key: "explore", label: "Explore", icon: "groups", route: "/dashboard/explore" };
 const CONNECTIONS: NavItem = { key: "connections", label: "Requests", icon: "hub", route: "/dashboard/connections" };
 const DEAL_ROOM: NavItem = { key: "deal-room", label: "Deal Room", icon: "handshake", route: "/dashboard/deal-room" };
-const SUBSCRIPTION: NavItem = { key: "subscription", label: "Subscription", icon: "card_membership", route: "/dashboard/subscription" };
+const SUBSCRIPTION: NavItem = { key: "subscription", label: "Membership", icon: "card_membership", route: "/dashboard/subscription" };
 const PROFILE: NavItem = { key: "profile", label: "Profile", icon: "account_circle", route: "/dashboard/profile" };
 
 // Shared staff (admin / super_admin) menu — declared once, reused for both roles.

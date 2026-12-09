@@ -247,7 +247,7 @@ export function MembershipScreen({
                   {STATUS_BADGES[subscription.status].label}
                 </span>
                 <h2 className="mt-3 font-headline text-lg font-bold text-on-surface">
-                  {subscription.status === "trial" ? "Discovery trial" : "Founding member"} — {subscription.plan_name}
+                  {subscription.status === "trial" ? "Discovery trial" : `Founding member — ${subscription.plan_name}`}
                 </h2>
               </div>
               {(subscription.status === "grace" || subscription.status === "suspended") && (
@@ -272,7 +272,11 @@ export function MembershipScreen({
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Plan</p>
                 <p className="mt-1 text-sm font-semibold text-on-surface">
-                  {subscription.billing_cycle === "yearly" ? "Annual" : "Monthly"}
+                  {subscription.status === "trial"
+                    ? "Trial"
+                    : subscription.billing_cycle === "yearly"
+                      ? "Annual"
+                      : "Monthly"}
                 </p>
               </div>
               <div>
