@@ -44,6 +44,13 @@ interface ModalProps {
    * drawers). Pass 60+ when opening over a drawer or another modal.
    */
   overlayZ?: number;
+  /**
+   * Override the header row's classes entirely (padding, gap, border) — e.g. to
+   * reduce its bottom padding for a dialog whose first body line needs to sit
+   * closer to the title. Defaults to the standard header row. Note: `headerBorder`
+   * is ignored when this is set, since the border is baked into the override.
+   */
+  headerClassName?: string;
 }
 
 /**
@@ -52,7 +59,7 @@ interface ModalProps {
  * so it escapes any parent stacking/overflow context. Closes on ✕, the default
  * Close button, backdrop click and Escape; locks page scroll while open.
  */
-export function Modal({ open, onClose, title, headerContent, headerBorder = true, children, footer, maxWidthClass = "max-w-2xl", onBodyScroll, bodyClassName, headerExtra, closeDisabled = false, overlayZClass = "", overlayZ = 50 }: ModalProps) {
+export function Modal({ open, onClose, title, headerContent, headerBorder = true, children, footer, maxWidthClass = "max-w-2xl", onBodyScroll, bodyClassName, headerExtra, closeDisabled = false, overlayZClass = "", overlayZ = 50, headerClassName }: ModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -88,7 +95,7 @@ export function Modal({ open, onClose, title, headerContent, headerBorder = true
         className={`flex w-full ${maxWidthClass} flex-col rounded-2xl border border-white/40 bg-surface-container-lowest ambient-shadow`}
       >
         {/* Header */}
-        <div className={`flex shrink-0 items-center justify-between gap-3 p-4 sm:gap-4 sm:p-5 ${headerBorder ? "border-b border-outline/10" : ""}`}>
+        <div className={headerClassName ?? `flex shrink-0 items-center justify-between gap-3 p-4 sm:gap-4 sm:p-5 ${headerBorder ? "border-b border-outline/10" : ""}`}>
           {headerContent ?? (
             <h2 className="min-w-0 flex-1 truncate font-headline text-lg font-bold text-on-surface sm:text-xl">{title}</h2>
           )}

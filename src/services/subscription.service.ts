@@ -11,6 +11,8 @@ import type {
   UserSubscriptionResponse,
   SubscriptionInvoice,
   SubscriptionInvoicesResponse,
+  SubscriptionInvoiceDetail,
+  SubscriptionInvoiceDetailResponse,
   CancelSubscriptionResponse,
   ReferralOverviewData,
   ReferralOverviewResponse,
@@ -96,6 +98,37 @@ export async function getInvoices(): Promise<SubscriptionInvoice[]> {
     API_ENDPOINTS.SUBSCRIPTION_INVOICES
   );
   return data.data ?? [];
+}
+
+/**
+ * Fetch full detail for one invoice (seller, billed-to, line items, totals).
+ * GET /api/v1/subscriptions/invoices/:transactionId
+ */
+export async function getInvoiceDetail(transactionId: number): Promise<SubscriptionInvoiceDetail | null> {
+  const { data } = await api.get<SubscriptionInvoiceDetailResponse>(
+    API_ENDPOINTS.SUBSCRIPTION_INVOICE_DETAIL(transactionId)
+  );
+  return data.data ?? null;
+}
+
+/**
+ * Download one invoice as a PDF. The backend streams an `application/pdf`
+ * attachment generated on-demand (nothing is pre-stored). Same
+ * fetch-as-Blob-then-object-URL pattern as `exportDealRoom`.
+ * GET /api/v1/subscriptions/invoices/:transactionId/pdf
+ */
+export async function downloadInvoicePdf(transactionId: number, invoiceNumber: string): Promise<void> {
+  const res = await api.get(API_ENDPOINTS.SUBSCRIPTION_INVOICE_PDF(transactionId), { responseType: "blob" });
+  const blob = res.data as Blob;
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${invoiceNumber}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 /**
