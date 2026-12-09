@@ -124,3 +124,44 @@ export function roleFacts(match: ExploreMatch): { label: string; value: string }
   }
   return facts;
 }
+
+/** The match's stated intent (enum value), whichever role-specific column holds it. */
+export function matchIntent(match: ExploreMatch): string {
+  return (match.role === "STARTUP" ? match.startup_intent : match.role === "INVESTOR" ? match.investor_intent : match.b2b_intent) ?? "";
+}
+
+/** One-line role summary shown under the name on an introduction card, e.g.
+ *  "Investor · Venture Capital · ₹2Cr – ₹10Cr · Seed, Series A". Empty parts are skipped. */
+export function introSummary(match: ExploreMatch): string {
+  const parts: (string | null | undefined)[] = [ROLE_LABEL[match.role]];
+  if (match.role === "INVESTOR") {
+    parts.push(
+      match.investor_type ? prettyTag(match.investor_type) : null,
+      formatAmountRange(match.ticket_size_amt_min, match.ticket_size_amt_max),
+      prettyList(match.prefrerred_investment_stage),
+    );
+  } else if (match.role === "STARTUP") {
+    parts.push(
+      match.funding_stage ? prettyTag(match.funding_stage) : null,
+      match.funding_ask_amt_min != null || match.funding_ask_amt_max != null
+        ? `Raising ${formatAmountRange(match.funding_ask_amt_min, match.funding_ask_amt_max)}`
+        : null,
+    );
+  } else {
+    parts.push(
+      match.revenue_band ? prettyTag(match.revenue_band) : null,
+      match.years_in_operation != null ? `${match.years_in_operation} yrs` : null,
+      match.export_rediness ? `Export: ${prettyTag(match.export_rediness)}` : null,
+    );
+  }
+  return parts.filter(Boolean).join(" · ");
+}
+
+/** Splits the engine's rationale paragraph into one reason per sentence. */
+export function rationaleReasons(rationale?: string | null): string[] {
+  if (!rationale) return [];
+  return rationale
+    .split(/(?<=\.)\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}

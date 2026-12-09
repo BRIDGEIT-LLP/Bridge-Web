@@ -8,7 +8,7 @@ import { DEAL_STAGES, stageIndexFromValue } from "./deal-room-meta";
 import type { PreviewableFile } from "./types";
 
 /** The vault opens once the deal reaches this stage index (Stage 3 · Due diligence). */
-const VAULT_OPENS_AT = 2;
+const VAULT_OPENS_AT = 1;
 
 const CARD = "rounded-[14px] border border-[#E3E8EE] bg-white p-5";
 

@@ -8,7 +8,7 @@ import type { DealRoom } from "./types";
 
 /** List-card stage labels (index-aligned with the room's `stage`). The chat page's own
  *  stepper keeps its labels — the list uses the shorter prototype wording. */
-const LIST_STAGES = ["Introduction", "Negotiation", "Due diligence", "Closing"] as const;
+const LIST_STAGES = ["Introduction", "Due diligence", "Negotiation", "Closing"] as const;
 
 const BLUE = "#0C56D0";
 const TRACK = "#E3E8EE";

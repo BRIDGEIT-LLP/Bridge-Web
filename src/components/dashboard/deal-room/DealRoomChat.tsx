@@ -11,7 +11,7 @@ import { DealSidePanel, type DealPanelSection } from "./DealSidePanel";
 import { CounterpartyGlance } from "./CounterpartyGlance";
 import { GoodToKnow } from "./GoodToKnow";
 import { ActivityTab } from "./ActivityTab";
-import { CLOSE_DEAL_REASONS, dayLabel } from "./deal-room-meta";
+import { CLOSE_DEAL_REASONS, NEGOTIATION_STAGE, dayLabel } from "./deal-room-meta";
 import { DocumentPreviewModal } from "@/components/onboarding/DocumentPreviewModal";
 import { Modal } from "@/components/modal/Modal";
 import { Drawer } from "@/components/ui/Drawer";
@@ -146,7 +146,7 @@ export function DealRoomChat({
   const firstName = cp.name.split(" ")[0] || cp.name;
   const isB2B = role === "b2b_enterprise" && cp.role === "b2b_enterprise";
   // Offers (funding) for startup/investor, the term sheet for B2B — both start at Negotiation.
-  const hasOffers = (role === "startup" || role === "investor" || isB2B) && room.stage >= 1;
+  const hasOffers = (role === "startup" || role === "investor" || isB2B) && room.stage >= NEGOTIATION_STAGE;
   const [tab, setTab] = useState<DealTab>("conversation");
 
   const [draft, setDraft] = useState("");
@@ -629,7 +629,7 @@ export function DealRoomChat({
           ) : (
             <p className="flex items-center gap-2 rounded-[14px] border border-[#E3E8EE] bg-white px-5 py-4 text-[13px] text-[#5B6472]">
               <Icon name="lock" size={16} className="shrink-0" />
-              {room.stage < 1
+              {room.stage < NEGOTIATION_STAGE
                 ? "Offers open once the deal reaches Negotiation."
                 : "There are no offers for this kind of deal room."}
             </p>
