@@ -319,6 +319,8 @@ export const API_ENDPOINTS = {
   // Verify a Razorpay payment and activate the subscription (POST).
   // Body: { razorpay_order_id, razorpay_payment_id, razorpay_signature }.
   SUBSCRIPTION_CHECKOUT_VERIFY: `${SUBSCRIPTIONS}/checkout/verify`,
+  // Mark a still-pending checkout as failed (POST). Body: { razorpay_order_id, reason? }.
+  SUBSCRIPTION_CHECKOUT_FAIL: `${SUBSCRIPTIONS}/checkout/fail`,
   // Fetch the authenticated user's active subscription with plan details (GET).
   SUBSCRIPTION_MY: `${SUBSCRIPTIONS}/my`,
   // Fetch the authenticated user's payment/invoice history (GET).

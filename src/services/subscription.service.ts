@@ -52,6 +52,21 @@ export async function createCheckoutOrder(
 }
 
 /**
+ * Mark a still-pending checkout as failed — called when Checkout.js reports a
+ * failed payment attempt or the user closes the modal without paying, so the
+ * transaction doesn't sit at "pending" in invoice history waiting on a
+ * webhook that may never arrive.
+ * POST /api/v1/subscriptions/checkout/fail  —  body: { razorpay_order_id, reason? }
+ * Fire-and-forget from the caller — failures here should never block the UI.
+ */
+export async function markCheckoutFailed(razorpayOrderId: string, reason?: string): Promise<void> {
+  await api.post(API_ENDPOINTS.SUBSCRIPTION_CHECKOUT_FAIL, {
+    razorpay_order_id: razorpayOrderId,
+    reason,
+  });
+}
+
+/**
  * Verify a completed Razorpay payment and activate the subscription.
  * POST /api/v1/subscriptions/checkout/verify
  *

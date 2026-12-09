@@ -16,7 +16,8 @@ interface MembershipScreenProps {
   subscription: UserSubscriptionData;
   /** Re-fetch the subscription + switch back to the plan picker (e.g. after cancelling). */
   onRefresh: () => void;
-  onSwitchPlan: () => void;
+  /** `forcedCycle` is only passed for "Switch to annual and save" — locks the picker to the yearly plan. */
+  onSwitchPlan: (forcedCycle?: "yearly") => void;
   /** Re-opens Razorpay checkout for this subscription's existing plan (grace "Update payment" / suspended "Renew"). */
   onUpdatePayment: () => void;
   updatingPayment: boolean;
@@ -204,7 +205,7 @@ export function MembershipScreen({
                 : "Renew to avoid losing access."}
             </span>
           </span>
-          <Button onClick={onSwitchPlan} className="shrink-0">
+          <Button onClick={() => onSwitchPlan()} className="shrink-0">
             {subscription.status === "trial" ? "Become a member" : "Renew now"}
           </Button>
         </div>
@@ -219,7 +220,7 @@ export function MembershipScreen({
               Become a member to keep full access after it ends.
             </span>
           </span>
-          <Button onClick={onSwitchPlan} className="shrink-0">
+          <Button onClick={() => onSwitchPlan()} className="shrink-0">
             Become a member
           </Button>
         </div>
@@ -255,7 +256,7 @@ export function MembershipScreen({
                   {updatingPayment ? "Processing…" : subscription.status === "grace" ? "Update payment" : "Renew"}
                 </Button>
               )}
-              {subscription.status === "trial" && <Button onClick={onSwitchPlan}>Become a member</Button>}
+              {subscription.status === "trial" && <Button onClick={() => onSwitchPlan()}>Become a member</Button>}
             </div>
 
             <div className="mt-6 grid grid-cols-2 gap-4 border-t border-outline-variant/20 pt-5 sm:grid-cols-3">
@@ -302,7 +303,7 @@ export function MembershipScreen({
             {subscription.status === "active" && (
               <div className="mt-6 flex flex-col gap-3 border-t border-outline-variant/20 pt-5 sm:flex-row">
                 {subscription.billing_cycle === "monthly" && (
-                  <Button variant="secondary" onClick={onSwitchPlan}>
+                  <Button variant="secondary" onClick={() => onSwitchPlan("yearly")}>
                     Switch to annual and save
                   </Button>
                 )}
