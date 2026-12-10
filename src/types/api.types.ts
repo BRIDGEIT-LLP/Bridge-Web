@@ -1453,7 +1453,7 @@ export interface SubscriptionInvoice {
   /** Human-readable date (dd MMM yyyy), only set once paid. */
   paid_at: string | null;
   created_at: string;
-  /** Billing period this row's plan covers (dd MMM yyyy) — set even while pending/failed. */
+  /** Billing period this row's plan covers (dd MMM yyyy) — only set once this payment succeeded, same as `invoice_number`. */
   from_date: string | null;
   to_date: string | null;
 }
