@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/input";
 import { getSubscriptionPlans, getUserSubscription } from "@/services/subscription.service";
+import { getBusinessCheck } from "@/services/user.service";
 import { payForSubscriptionPlan } from "@/lib/subscriptionCheckout";
 import type { SubscriptionPlan, UserSubscriptionData, VerifyCheckoutPaymentData } from "@/types/api.types";
 import { PaymentConfirmedScreen } from "./PaymentConfirmedScreen";
@@ -32,17 +33,19 @@ interface PlanCardProps {
   selected: boolean;
   savings: number | null;
   onSelect: () => void;
+  disabled?: boolean;
 }
 
-function PlanCard({ plan, selected, savings, onSelect }: PlanCardProps) {
+function PlanCard({ plan, selected, savings, onSelect, disabled }: PlanCardProps) {
   const isYearly = plan.billing_cycle === "yearly";
 
   return (
     <button
       type="button"
       onClick={onSelect}
+      disabled={disabled}
       aria-pressed={selected}
-      className={`relative flex flex-1 flex-col rounded-2xl border p-5 text-left transition-all ${
+      className={`relative flex flex-1 flex-col rounded-2xl border p-5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-outline-variant/30 ${
         selected
           ? "border-primary bg-primary-container/40 ring-2 ring-primary/15"
           : "border-outline-variant/30 bg-surface-container-low hover:border-outline-variant/60"
@@ -60,6 +63,9 @@ function PlanCard({ plan, selected, savings, onSelect }: PlanCardProps) {
       <p className="mt-1 text-sm text-on-surface-variant">
         {isYearly ? "a year + GST, paid upfront." : "a month + GST. Cancel any time."}
       </p>
+      {disabled && (
+        <p className="mt-2 text-xs font-semibold text-on-surface-variant">You&apos;re already on this plan.</p>
+      )}
     </button>
   );
 }
@@ -73,11 +79,16 @@ export function SubscriptionPlansScreen() {
   const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("upi");
   const [upiId, setUpiId] = useState("");
-  const [gstin, setGstin] = useState("");
+  const [registeredGstin, setRegisteredGstin] = useState<string | null>(null);
+  const [useMyGst, setUseMyGst] = useState(false);
   const [referralCode, setReferralCode] = useState("");
   const [paying, setPaying] = useState(false);
   const [confirmed, setConfirmed] = useState<VerifyCheckoutPaymentData | null>(null);
   const [showPicker, setShowPicker] = useState(false);
+  // Set when the picker was entered via "Switch to annual and save" — the user
+  // already pays monthly, so the monthly option must stay locked out and the
+  // yearly plan pre-selected (can't be allowed to re-buy the plan they're on).
+  const [lockedToYearly, setLockedToYearly] = useState(false);
 
   const load = async () => {
     try {
@@ -98,6 +109,16 @@ export function SubscriptionPlansScreen() {
 
   useEffect(() => {
     load();
+    // GST on file is a nice-to-have for the "Use my GST" checkbox, not a blocker
+    // for the plan picker itself — fetched separately, failures left silent
+    // (keeps the checkbox disabled, same as having no GST on file).
+    getBusinessCheck()
+      .then((res) => {
+        if (res.success && res.data?.is_gst_verified && res.data.gst_number) {
+          setRegisteredGstin(res.data.gst_number);
+        }
+      })
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -118,8 +139,14 @@ export function SubscriptionPlansScreen() {
     });
   };
 
+  // Belt-and-suspenders alongside the disabled Monthly card above — the Pay
+  // button itself must never charge the locked-out plan, regardless of how
+  // selectedPlanId got set (e.g. if a yearly plan were ever missing from
+  // `plans`, the disabled card alone wouldn't stop a pay click).
+  const isSelectedPlanLockedOut = lockedToYearly && selectedPlan?.billing_cycle === "monthly";
+
   const handlePay = () => {
-    if (!selectedPlan) return;
+    if (!selectedPlan || isSelectedPlanLockedOut) return;
     payForPlan(selectedPlan.id);
   };
 
@@ -143,9 +170,19 @@ export function SubscriptionPlansScreen() {
         subscription={currentSubscription}
         onRefresh={() => {
           setShowPicker(false);
+          setLockedToYearly(false);
           load();
         }}
-        onSwitchPlan={() => setShowPicker(true)}
+        onSwitchPlan={(forcedCycle) => {
+          if (forcedCycle === "yearly") {
+            const yearly = plans.find((p) => p.billing_cycle === "yearly");
+            if (yearly) setSelectedPlanId(yearly.id);
+            setLockedToYearly(true);
+          } else {
+            setLockedToYearly(false);
+          }
+          setShowPicker(true);
+        }}
         onUpdatePayment={() => payForPlan(currentSubscription.plan_id)}
         updatingPayment={paying}
       />
@@ -161,8 +198,17 @@ export function SubscriptionPlansScreen() {
 
       {currentSubscription && (
         <div className="mb-6 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          <span className="font-medium">{currentSubscription.plan_name}</span> is active until{" "}
-          <span className="font-medium">{currentSubscription.end_date}</span>.
+          {currentSubscription.status === "trial" ? (
+            <>
+              Your <span className="font-medium">Discovery trial</span> is active until{" "}
+              <span className="font-medium">{currentSubscription.end_date}</span>.
+            </>
+          ) : (
+            <>
+              <span className="font-medium">{currentSubscription.plan_name}</span> is active until{" "}
+              <span className="font-medium">{currentSubscription.end_date}</span>.
+            </>
+          )}
         </div>
       )}
 
@@ -177,16 +223,25 @@ export function SubscriptionPlansScreen() {
             <Card padding="md">
               <h2 className="mb-4 font-headline text-sm font-bold text-on-surface">Choose your plan</h2>
               <div className="flex flex-col gap-4 sm:flex-row">
-                {plans.map((plan) => (
-                  <PlanCard
-                    key={plan.id}
-                    plan={plan}
-                    selected={selectedPlanId === plan.id}
-                    savings={yearlySavings}
-                    onSelect={() => setSelectedPlanId(plan.id)}
-                  />
-                ))}
+                {plans.map((plan) => {
+                  const disabled = lockedToYearly && plan.billing_cycle === "monthly";
+                  return (
+                    <PlanCard
+                      key={plan.id}
+                      plan={plan}
+                      selected={selectedPlanId === plan.id}
+                      savings={yearlySavings}
+                      disabled={disabled}
+                      onSelect={() => setSelectedPlanId(plan.id)}
+                    />
+                  );
+                })}
               </div>
+              {lockedToYearly && (
+                <p className="mt-4 text-sm font-medium text-primary">
+                  Switching to Annual — your Monthly membership will be replaced once you pay.
+                </p>
+              )}
               <p className="mt-4 text-sm text-on-surface-variant">
                 Founding-member rate. The same for owners, founders and investors.
               </p>
@@ -227,13 +282,28 @@ export function SubscriptionPlansScreen() {
               )}
 
               <div className="mt-4">
-                <Input
-                  label="GSTIN for the invoice"
-                  optional
-                  placeholder="27AABCU9603R1ZM"
-                  value={gstin}
-                  onChange={(e) => setGstin(e.target.value.toUpperCase())}
-                />
+                <div className="flex items-center justify-between px-1">
+                  <label className="font-label text-xs font-bold tracking-wide text-on-surface-variant">
+                    GSTIN for the invoice
+                  </label>
+                  <label className="flex items-center gap-2 text-sm font-medium text-on-surface">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-outline-variant accent-primary disabled:cursor-not-allowed disabled:opacity-50"
+                      checked={useMyGst}
+                      disabled={!registeredGstin}
+                      onChange={(e) => setUseMyGst(e.target.checked)}
+                    />
+                    Use my GST
+                  </label>
+                </div>
+                <div className="mt-2">
+                  <Input
+                    placeholder={registeredGstin ? undefined : "No GST on file"}
+                    value={useMyGst && registeredGstin ? registeredGstin : ""}
+                    readOnly
+                  />
+                </div>
                 <p className="mt-1 px-1 text-xs text-on-surface-variant">
                   Claim input tax credit on your membership.
                 </p>
@@ -285,7 +355,7 @@ export function SubscriptionPlansScreen() {
                     fullWidth
                     className="mt-4"
                     leadingIcon="lock"
-                    disabled={paying}
+                    disabled={paying || isSelectedPlanLockedOut}
                     onClick={handlePay}
                   >
                     {paying ? "Processing…" : `Pay ${formatInr(selectedPlan.total_amount)}`}
