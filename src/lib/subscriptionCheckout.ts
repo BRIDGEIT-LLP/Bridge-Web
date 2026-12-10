@@ -1,4 +1,4 @@
-import { createCheckoutOrder, verifyCheckoutPayment } from "@/services/subscription.service";
+import { createCheckoutOrder, verifyCheckoutPayment, markCheckoutFailed } from "@/services/subscription.service";
 import type { VerifyCheckoutPaymentData } from "@/types/api.types";
 
 /**
@@ -34,6 +34,15 @@ export async function payForSubscriptionPlan(
       return;
     }
     const order = orderResult.data;
+    // Tracks whether this order already got a markCheckoutFailed/success outcome,
+    // so ondismiss — which still fires after Checkout.js shows its own failure
+    // screen and the user closes it — skips sending a second, redundant
+    // markCheckoutFailed call for the same order (it still always calls
+    // onSettled below, regardless of this flag). The backend's markFailed is
+    // verified idempotent (status-guarded update, tested directly), so a
+    // redundant call would be harmless anyway — this is purely to avoid the
+    // extra network request, not a correctness requirement.
+    let settled = false;
 
     const rzp = new window.Razorpay({
       key: order.key_id,
@@ -49,6 +58,7 @@ export async function payForSubscriptionPlan(
         razorpay_payment_id: string;
         razorpay_signature: string;
       }) => {
+        settled = true;
         try {
           const verifyResult = await verifyCheckoutPayment({
             razorpay_order_id: response.razorpay_order_id,
@@ -67,9 +77,31 @@ export async function payForSubscriptionPlan(
         }
       },
       modal: {
-        ondismiss: () => onSettled?.(),
+        ondismiss: () => {
+          if (!settled) {
+            settled = true;
+            markCheckoutFailed(order.order_id, "Cancelled by user").catch(() => {});
+          }
+          onSettled?.();
+        },
       },
     });
+
+    // Razorpay's own event for an actual declined/failed payment attempt inside
+    // the checkout modal (e.g. a declined card) — distinct from ondismiss, which
+    // only covers the user closing the modal. Without this, a genuinely failed
+    // attempt stayed at "pending" until (if ever) the server-side webhook landed.
+    // Deliberately does NOT call onSettled here — Checkout.js keeps the modal
+    // open after this event so the user can retry with another method; settling
+    // (e.g. re-enabling the page's own "Pay" button) only happens once the modal
+    // actually closes, via ondismiss below or a subsequent successful handler.
+    rzp.on("payment.failed", (response: unknown) => {
+      settled = true;
+      const error = (response as { error?: { description?: string; reason?: string } })?.error;
+      markCheckoutFailed(order.order_id, error?.description || error?.reason, true).catch(() => {});
+      onError(error?.description || "Payment failed. Please try again.");
+    });
+
     rzp.open();
   } catch {
     onError("Failed to start payment. Please try again.");

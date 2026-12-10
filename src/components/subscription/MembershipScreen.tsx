@@ -16,7 +16,14 @@ interface MembershipScreenProps {
   subscription: UserSubscriptionData;
   /** Re-fetch the subscription + switch back to the plan picker (e.g. after cancelling). */
   onRefresh: () => void;
-  onSwitchPlan: () => void;
+  /**
+   * `forcedCycle` is only passed for "Switch to annual and save" — locks the picker to
+   * the yearly plan. Every other caller below wraps this as `() => onSwitchPlan()`
+   * rather than passing it directly to `onClick` — passing it directly would forward
+   * the click event itself as `forcedCycle`, which is truthy and would wrongly lock
+   * the picker.
+   */
+  onSwitchPlan: (forcedCycle?: "yearly") => void;
   /** Re-opens Razorpay checkout for this subscription's existing plan (grace "Update payment" / suspended "Renew"). */
   onUpdatePayment: () => void;
   updatingPayment: boolean;
@@ -204,7 +211,7 @@ export function MembershipScreen({
                 : "Renew to avoid losing access."}
             </span>
           </span>
-          <Button onClick={onSwitchPlan} className="shrink-0">
+          <Button onClick={() => onSwitchPlan()} className="shrink-0">
             {subscription.status === "trial" ? "Become a member" : "Renew now"}
           </Button>
         </div>
@@ -219,7 +226,7 @@ export function MembershipScreen({
               Become a member to keep full access after it ends.
             </span>
           </span>
-          <Button onClick={onSwitchPlan} className="shrink-0">
+          <Button onClick={() => onSwitchPlan()} className="shrink-0">
             Become a member
           </Button>
         </div>
@@ -247,7 +254,7 @@ export function MembershipScreen({
                   {STATUS_BADGES[subscription.status].label}
                 </span>
                 <h2 className="mt-3 font-headline text-lg font-bold text-on-surface">
-                  {subscription.status === "trial" ? "Discovery trial" : "Founding member"} — {subscription.plan_name}
+                  {subscription.status === "trial" ? "Discovery trial" : `Founding member — ${subscription.plan_name}`}
                 </h2>
               </div>
               {(subscription.status === "grace" || subscription.status === "suspended") && (
@@ -255,7 +262,7 @@ export function MembershipScreen({
                   {updatingPayment ? "Processing…" : subscription.status === "grace" ? "Update payment" : "Renew"}
                 </Button>
               )}
-              {subscription.status === "trial" && <Button onClick={onSwitchPlan}>Become a member</Button>}
+              {subscription.status === "trial" && <Button onClick={() => onSwitchPlan()}>Become a member</Button>}
             </div>
 
             <div className="mt-6 grid grid-cols-2 gap-4 border-t border-outline-variant/20 pt-5 sm:grid-cols-3">
@@ -272,7 +279,11 @@ export function MembershipScreen({
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Plan</p>
                 <p className="mt-1 text-sm font-semibold text-on-surface">
-                  {subscription.billing_cycle === "yearly" ? "Annual" : "Monthly"}
+                  {subscription.status === "trial"
+                    ? "Trial"
+                    : subscription.billing_cycle === "yearly"
+                      ? "Annual"
+                      : "Monthly"}
                 </p>
               </div>
               <div>
@@ -298,7 +309,7 @@ export function MembershipScreen({
             {subscription.status === "active" && (
               <div className="mt-6 flex flex-col gap-3 border-t border-outline-variant/20 pt-5 sm:flex-row">
                 {subscription.billing_cycle === "monthly" && (
-                  <Button variant="secondary" onClick={onSwitchPlan}>
+                  <Button variant="secondary" onClick={() => onSwitchPlan("yearly")}>
                     Switch to annual and save
                   </Button>
                 )}
