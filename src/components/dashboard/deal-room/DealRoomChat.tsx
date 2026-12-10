@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -147,7 +148,9 @@ export function DealRoomChat({
   const isB2B = role === "b2b_enterprise" && cp.role === "b2b_enterprise";
   // Offers (funding) for startup/investor, the term sheet for B2B — both start at Negotiation.
   const hasOffers = (role === "startup" || role === "investor" || isB2B) && room.stage >= NEGOTIATION_STAGE;
-  const [tab, setTab] = useState<DealTab>("conversation");
+  // `?tab=offers` (from the Offers page) opens the room straight on its Offers tab.
+  const requestedTab = useSearchParams().get("tab");
+  const [tab, setTab] = useState<DealTab>(requestedTab === "offers" && hasOffers ? "offers" : "conversation");
 
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<PendingFile | null>(null);

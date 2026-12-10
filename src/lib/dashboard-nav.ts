@@ -27,6 +27,7 @@ const DISCOVER: NavItem = { key: "discover", label: "Discover", icon: "explore",
 const EXPLORE: NavItem = { key: "explore", label: "Explore", icon: "groups", route: "/dashboard/explore" };
 const CONNECTIONS: NavItem = { key: "connections", label: "Requests", icon: "hub", route: "/dashboard/connections" };
 const DEAL_ROOM: NavItem = { key: "deal-room", label: "Deal Room", icon: "handshake", route: "/dashboard/deal-room" };
+const OFFERS: NavItem = { key: "offers", label: "Offers", icon: "request_quote", route: "/dashboard/offers" };
 const SUBSCRIPTION: NavItem = { key: "subscription", label: "Subscription", icon: "card_membership", route: "/dashboard/subscription" };
 const PROFILE: NavItem = { key: "profile", label: "Profile", icon: "account_circle", route: "/dashboard/profile" };
 
@@ -75,6 +76,7 @@ export const DASHBOARD_NAV: Record<Role, NavItem[]> = {
     EXPLORE,
     CONNECTIONS,
     DEAL_ROOM,
+    OFFERS,
     SUBSCRIPTION,
     PROFILE,
   ],
@@ -87,6 +89,7 @@ export const DASHBOARD_NAV: Record<Role, NavItem[]> = {
     EXPLORE,
     CONNECTIONS,
     DEAL_ROOM,
+    OFFERS,
     SUBSCRIPTION,
     PROFILE,
   ],
@@ -101,6 +104,7 @@ export const DASHBOARD_NAV: Record<Role, NavItem[]> = {
     EXPLORE,
     CONNECTIONS,
     DEAL_ROOM,
+    OFFERS,
     SUBSCRIPTION,
     PROFILE,
   ],
