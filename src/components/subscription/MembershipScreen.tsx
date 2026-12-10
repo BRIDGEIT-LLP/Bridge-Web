@@ -360,8 +360,8 @@ export function MembershipScreen({
                             </span>
                           )}
                         </td>
-                        <td className="py-3 text-on-surface">{invoice.created_at}</td>
-                        <td className="py-3 text-on-surface">{invoice.paid_at ?? "—"}</td>
+                        <td className="py-3 text-on-surface">{invoice.from_date ?? "—"}</td>
+                        <td className="py-3 text-on-surface">{invoice.to_date ?? "—"}</td>
                         <td className="py-3 text-on-surface">{formatInr(invoice.amount)}</td>
                         <td className="py-3">
                           {invoice.invoice_number ? (
