@@ -47,7 +47,7 @@ export function PaymentConfirmedScreen({ confirmation }: PaymentConfirmedScreenP
           </div>
 
           <div className="mt-8 flex w-full flex-col gap-3 sm:flex-row">
-            <Button href="/dashboard/connections" fullWidth>
+            <Button href="/dashboard/explore" fullWidth>
               See my introductions
             </Button>
             <Button href="/dashboard/subscription" variant="secondary" fullWidth>
