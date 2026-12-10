@@ -4,19 +4,18 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { isUserRole } from "@/lib/roles";
-import { OffersScreen, type RoomOffer } from "@/components/dashboard/offers/OffersScreen";
-import { fetchAllFundingOfferThreads, fetchDealRooms } from "@/services/deal-room.service";
-import type { DealFundingOffer } from "@/components/dashboard/deal-room/types";
+import { OffersScreen } from "@/components/dashboard/offers/OffersScreen";
+import { fetchMyFundingOffers, type MyFundingOffer } from "@/services/deal-room.service";
 
 /**
  * Offers — funding offers shared in the user's deal rooms, one card per negotiation
- * thread (latest terms). There is no cross-room offers endpoint, so this fans out over
- * the user's rooms and reuses the per-room thread API.
+ * thread (latest terms). One call to GET /deal-rooms/offers, scoped server-side to the
+ * logged-in user (offers they made, received or countered).
  */
 export default function OffersPage() {
   const router = useRouter();
   const { role, isLoaded } = useAuth();
-  const [offers, setOffers] = useState<RoomOffer[]>([]);
+  const [offers, setOffers] = useState<MyFundingOffer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,17 +26,8 @@ export default function OffersPage() {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchDealRooms()
-      .then((rooms) =>
-        Promise.all(
-          rooms.map((room) =>
-            fetchAllFundingOfferThreads(room.id)
-              .then((rows) => latestPerThread(rows).map((offer): RoomOffer => ({ offer, room })))
-              .catch(() => [] as RoomOffer[]), // one unreachable room shouldn't blank the page
-          ),
-        ),
-      )
-      .then((groups) => setOffers(groups.flat()))
+    fetchMyFundingOffers()
+      .then((rows) => setOffers(latestPerThread(rows)))
       .catch(() => setError("Couldn't load your offers. Please try again."))
       .finally(() => setLoading(false));
   }, []);
@@ -52,12 +42,9 @@ export default function OffersPage() {
   return <OffersScreen offers={offers} loading={loading} error={error} onRetry={load} />;
 }
 
-/** Latest non-draft version of each negotiation thread (input is oldest-first). */
-function latestPerThread(rows: DealFundingOffer[]): DealFundingOffer[] {
-  const latest = new Map<string, DealFundingOffer>();
-  for (const o of rows) {
-    if (o.status === "Draft") continue;
-    latest.set(o.rootOfferId ?? o.id, o);
-  }
+/** Latest version of each negotiation thread (input is oldest-first). */
+function latestPerThread(rows: MyFundingOffer[]): MyFundingOffer[] {
+  const latest = new Map<string, MyFundingOffer>();
+  for (const row of rows) latest.set(row.offer.rootOfferId ?? row.offer.id, row);
   return Array.from(latest.values());
 }

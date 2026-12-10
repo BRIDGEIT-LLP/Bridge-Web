@@ -665,6 +665,38 @@ export function normalizeFundingOffer(raw: RawFundingOffer): DealFundingOffer {
   };
 }
 
+/** An offer from the cross-room "my offers" list, with the room and counterparty it belongs to. */
+export interface MyFundingOffer {
+  offer: DealFundingOffer;
+  dealRoomId: string;
+  /** The other party (the recipient on offers I made, the sender on offers I received). */
+  counterpartyName: string;
+  counterpartyCompany: string;
+}
+
+/** Every non-draft offer the logged-in user made, received or countered, oldest first
+ *  (so a thread's versions stay in order). GET /deal-rooms/offers. */
+export async function fetchMyFundingOffers(): Promise<MyFundingOffer[]> {
+  const { data } = await api.get<{
+    data?: (RawFundingOffer & {
+      deal_room_id: string;
+      offeredByCompany?: { company_name?: string | null } | null;
+      recipientCompany?: { company_name?: string | null } | null;
+    })[];
+  }>(API_ENDPOINTS.MY_FUNDING_OFFERS);
+  const me = getCurrentUserId();
+  return (data.data ?? []).map((raw) => {
+    const offer = normalizeFundingOffer(raw);
+    const mine = offer.createdByUserId === me;
+    return {
+      offer,
+      dealRoomId: raw.deal_room_id,
+      counterpartyName: mine ? offer.recipientName : offer.offeredByName,
+      counterpartyCompany: (mine ? raw.recipientCompany : raw.offeredByCompany)?.company_name ?? "",
+    };
+  });
+}
+
 /** The caller's own unsent funding-offer draft for a room, or null. GET /deal-rooms/:id/offers/draft. */
 export async function fetchFundingOfferDraft(dealRoomId: string): Promise<DealFundingOffer | null> {
   const { data } = await api.get<{ data?: RawFundingOffer | null }>(
