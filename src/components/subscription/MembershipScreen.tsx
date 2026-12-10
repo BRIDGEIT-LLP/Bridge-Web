@@ -16,7 +16,13 @@ interface MembershipScreenProps {
   subscription: UserSubscriptionData;
   /** Re-fetch the subscription + switch back to the plan picker (e.g. after cancelling). */
   onRefresh: () => void;
-  /** `forcedCycle` is only passed for "Switch to annual and save" — locks the picker to the yearly plan. */
+  /**
+   * `forcedCycle` is only passed for "Switch to annual and save" — locks the picker to
+   * the yearly plan. Every other caller below wraps this as `() => onSwitchPlan()`
+   * rather than passing it directly to `onClick` — passing it directly would forward
+   * the click event itself as `forcedCycle`, which is truthy and would wrongly lock
+   * the picker.
+   */
   onSwitchPlan: (forcedCycle?: "yearly") => void;
   /** Re-opens Razorpay checkout for this subscription's existing plan (grace "Update payment" / suspended "Renew"). */
   onUpdatePayment: () => void;

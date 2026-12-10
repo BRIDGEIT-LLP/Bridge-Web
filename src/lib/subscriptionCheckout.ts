@@ -34,10 +34,14 @@ export async function payForSubscriptionPlan(
       return;
     }
     const order = orderResult.data;
-    // Tracks whether this order was already resolved (success or a reported
-    // failure) so ondismiss — which still fires after Checkout.js shows its own
-    // failure screen and the user closes it — doesn't need to do anything extra;
-    // markCheckoutFailed is idempotent either way, this just avoids a redundant call.
+    // Tracks whether this order already got a markCheckoutFailed/success outcome,
+    // so ondismiss — which still fires after Checkout.js shows its own failure
+    // screen and the user closes it — skips sending a second, redundant
+    // markCheckoutFailed call for the same order (it still always calls
+    // onSettled below, regardless of this flag). The backend's markFailed is
+    // verified idempotent (status-guarded update, tested directly), so a
+    // redundant call would be harmless anyway — this is purely to avoid the
+    // extra network request, not a correctness requirement.
     let settled = false;
 
     const rzp = new window.Razorpay({

@@ -56,10 +56,9 @@ export async function createCheckoutOrder(
  * failed payment attempt or the user closes the modal without paying, so the
  * transaction doesn't sit at "pending" in invoice history waiting on a
  * webhook that may never arrive.
- * POST /api/v1/subscriptions/checkout/fail  —  body: { razorpay_order_id, reason? }
+ * POST /api/v1/subscriptions/checkout/fail  —  body: { razorpay_order_id, reason?, attempted? }
  * Fire-and-forget from the caller — failures here should never block the UI.
- */
-/**
+ *
  * `attempted` distinguishes a genuine declined/failed payment attempt
  * (Razorpay's own payment.failed event) from the user closing the modal
  * without trying to pay at all — only the former should notify the user and
