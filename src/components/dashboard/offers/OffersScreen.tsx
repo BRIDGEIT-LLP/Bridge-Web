@@ -7,13 +7,8 @@ import { Icon } from "@/components/ui/Icon";
 import { AsyncState } from "@/components/ui/AsyncState";
 import { getCurrentUserId } from "@/lib/jwt";
 import { formatMoney } from "@/components/dashboard/deal-room/deal-room-meta";
-import type { DealFundingOffer, DealRoom, FundingOfferStatus } from "@/components/dashboard/deal-room/types";
-
-/** One offer thread (its latest version) plus the deal room it lives in. */
-export interface RoomOffer {
-  offer: DealFundingOffer;
-  room: DealRoom;
-}
+import type { MyFundingOffer } from "@/services/deal-room.service";
+import type { DealFundingOffer, FundingOfferStatus } from "@/components/dashboard/deal-room/types";
 
 const STATUS_PILL: Record<FundingOfferStatus, string> = {
   Draft: "border-[#E3E8EE] bg-[#F1F3F6] text-[#5B6472]",
@@ -41,7 +36,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 interface OffersScreenProps {
-  offers: RoomOffer[];
+  offers: MyFundingOffer[];
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -87,15 +82,15 @@ export function OffersScreen({ offers, loading, error, onRetry }: OffersScreenPr
           onRetry={onRetry}
         >
           <div className="flex flex-col gap-4">
-            {sorted.map(({ offer, room }) => {
+            {sorted.map(({ offer, dealRoomId, counterpartyName, counterpartyCompany }) => {
               const mine = offer.createdByUserId === me;
               const reply = needsReply(offer);
-              const who = room.counterparty.name;
-              const company = room.counterparty.company;
-              const openRoom = () => router.push(`/dashboard/deal-room/${room.id}?tab=offers`);
+              const who = counterpartyName;
+              const company = counterpartyCompany;
+              const openRoom = () => router.push(`/dashboard/deal-room/${dealRoomId}?tab=offers`);
 
               return (
-                <section key={`${room.id}-${offer.rootOfferId ?? offer.id}`} className="rounded-2xl border border-[#E3E8EE] bg-white p-[11px] pb-4">
+                <section key={`${dealRoomId}-${offer.rootOfferId ?? offer.id}`} className="rounded-2xl border border-[#E3E8EE] bg-white p-[11px] pb-4">
                   <article className="rounded-xl border border-[#E3E8EE] bg-white px-3.5 py-3">
                     <div className="flex items-start justify-between gap-3">
                       <h2 className="text-[13px] font-bold text-[#1A1F2B]">
@@ -149,7 +144,7 @@ export function OffersScreen({ offers, loading, error, onRetry }: OffersScreenPr
                     )}
                   </article>
 
-                  <Link href={`/dashboard/deal-room/${room.id}?tab=offers`} className="mt-3 inline-block px-3.5 text-xs font-semibold text-primary hover:underline">
+                  <Link href={`/dashboard/deal-room/${dealRoomId}?tab=offers`} className="mt-3 inline-block px-3.5 text-xs font-semibold text-primary hover:underline">
                     Open in deal room
                   </Link>
                 </section>
