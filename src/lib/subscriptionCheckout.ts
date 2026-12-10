@@ -94,7 +94,7 @@ export async function payForSubscriptionPlan(
     rzp.on("payment.failed", (response: unknown) => {
       settled = true;
       const error = (response as { error?: { description?: string; reason?: string } })?.error;
-      markCheckoutFailed(order.order_id, error?.description || error?.reason).catch(() => {});
+      markCheckoutFailed(order.order_id, error?.description || error?.reason, true).catch(() => {});
       onError(error?.description || "Payment failed. Please try again.");
     });
 
