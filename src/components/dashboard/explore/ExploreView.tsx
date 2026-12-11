@@ -9,13 +9,13 @@ import { ProposalFormModal, type ProposalRecipient } from "@/components/dashboar
 import { useSenderIdentity } from "@/components/dashboard/connections/sender-identity";
 import { matchIntent, prettyTag, ROLE_LABEL } from "@/lib/explore-format";
 import { normalizeRole } from "@/lib/roles";
-import { fetchExploreMatches } from "@/services/explore.service";
+import { fetchExploreMatches, logMatchEvent } from "@/services/explore.service";
 import type { ExploreMatch } from "@/types/api.types";
 
 /**
  * Explore → "Introductions". One scrollable list of rule-based matches from
  * `GET /matching`, with client-side search / filters / sort over that list.
- * Skipping a card hides it for this visit only (nothing is persisted).
+ * Skipping a card hides it for this visit only; card actions are logged as matching events.
  */
 
 type SortKey = "fit" | "newest" | "name";
@@ -45,6 +45,9 @@ export function ExploreView() {
   const [intent, setIntent] = useState(ALL);
   const [sort, setSort] = useState<SortKey>("fit");
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  // Profiles liked / flagged this visit — fills the icon and stops repeat clicks logging again.
+  const [liked, setLiked] = useState<Set<string>>(new Set());
+  const [flagged, setFlagged] = useState<Set<string>>(new Set());
 
   const [proposalRecipient, setProposalRecipient] = useState<ProposalRecipient | null>(null);
   const [profileMatch, setProfileMatch] = useState<ExploreMatch | null>(null);
@@ -118,6 +121,28 @@ export function ExploreView() {
       rationale: m.rationale,
       matchPercentage: m.compatibility,
     });
+
+  const handleViewProfile = (m: ExploreMatch) => {
+    setProfileMatch(m);
+    logMatchEvent(m, "profile_viewed");
+  };
+
+  const handleSkip = (m: ExploreMatch) => {
+    setSkipped((prev) => new Set(prev).add(m.profileId));
+    logMatchEvent(m, "skipped");
+  };
+
+  const handleLike = (m: ExploreMatch) => {
+    if (liked.has(m.profileId)) return;
+    setLiked((prev) => new Set(prev).add(m.profileId));
+    logMatchEvent(m, "interested_flag");
+  };
+
+  const handleFlag = (m: ExploreMatch) => {
+    if (flagged.has(m.profileId)) return;
+    setFlagged((prev) => new Set(prev).add(m.profileId));
+    logMatchEvent(m, "irrelevant_flag");
+  };
 
   return (
     <div className="thin-scrollbar h-full overflow-y-auto bg-surface px-3 py-5 sm:px-6">
@@ -225,8 +250,12 @@ export function ExploreView() {
                 key={match.profileId}
                 match={match}
                 onConnect={handleConnect}
-                onViewProfile={setProfileMatch}
-                onSkip={(m) => setSkipped((prev) => new Set(prev).add(m.profileId))}
+                liked={liked.has(match.profileId)}
+                flagged={flagged.has(match.profileId)}
+                onViewProfile={handleViewProfile}
+                onSkip={handleSkip}
+                onLike={handleLike}
+                onFlag={handleFlag}
               />
             ))}
           </div>

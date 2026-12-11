@@ -19,14 +19,22 @@ import type { ExploreMatch } from "@/types/api.types";
  */
 export function IntroductionCard({
   match,
+  liked,
+  flagged,
   onConnect,
   onViewProfile,
   onSkip,
+  onLike,
+  onFlag,
 }: {
   match: ExploreMatch;
+  liked: boolean;
+  flagged: boolean;
   onConnect: (match: ExploreMatch) => void;
   onViewProfile: (match: ExploreMatch) => void;
   onSkip: (match: ExploreMatch) => void;
+  onLike: (match: ExploreMatch) => void;
+  onFlag: (match: ExploreMatch) => void;
 }) {
   const fullName = [match.first_name, match.last_name].filter(Boolean).join(" ").trim();
   const title = fullName || match.organization_name;
@@ -127,14 +135,15 @@ export function IntroductionCard({
           View profile
         </button>
         <div className="ml-auto flex items-center gap-1">
-          {/* Like and flag are visual only for now. */}
           <button
             type="button"
+            onClick={() => onLike(match)}
             aria-label="Like"
+            aria-pressed={liked}
             title="Like"
-            className="flex items-center rounded-lg p-2 text-on-surface-variant transition-colors hover:bg-surface-container"
+            className={`flex items-center rounded-lg p-2 transition-colors hover:bg-surface-container ${liked ? "text-primary" : "text-on-surface-variant"}`}
           >
-            <Icon name="favorite" size={18} />
+            <Icon name="favorite" size={18} filled={liked} />
           </button>
           <button
             type="button"
@@ -146,11 +155,13 @@ export function IntroductionCard({
           </button>
           <button
             type="button"
+            onClick={() => onFlag(match)}
             aria-label="Flag as irrelevant"
+            aria-pressed={flagged}
             title="Flag as irrelevant"
-            className="flex items-center rounded-lg p-2 text-on-surface-variant transition-colors hover:bg-surface-container"
+            className={`flex items-center rounded-lg p-2 transition-colors hover:bg-surface-container ${flagged ? "text-error" : "text-on-surface-variant"}`}
           >
-            <Icon name="flag" size={18} />
+            <Icon name="flag" size={18} filled={flagged} />
           </button>
         </div>
       </div>

@@ -31,6 +31,8 @@ const SIGNAL_CHIP: Record<string, { label: string; text: string; bg: string }> =
   connection_sent:  { label: "Connection Sent",  text: "#1D4ED8", bg: "#DBEAFE" },
   skipped:          { label: "Skipped",          text: "#374151", bg: "#F3F4F6" },
   irrelevant_flag:  { label: "Irrelevant Flag",  text: "#B91C1C", bg: "#FEE2E2" },
+  interested_flag:  { label: "Interested",       text: "#15803D", bg: "#DCFCE7" },
+  profile_viewed:   { label: "Profile Viewed",   text: "#0369A1", bg: "#E0F2FE" },
   deal_room_opened: { label: "Deal Room Opened", text: "#6D28D9", bg: "#EDE9FE" },
 };
 
