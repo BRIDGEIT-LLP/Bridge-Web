@@ -1612,8 +1612,12 @@ export interface MatchingEngineAlgorithmDistribution {
   percentage: number;
 }
  
+/** Card actions the client reports to POST /matching/events. `connection_sent` is
+ *  logged by the server when the request is created. */
+export type MatchCardAction = "skipped" | "irrelevant_flag" | "interested_flag" | "profile_viewed";
+
 export interface MatchingEngineBehavioralSignal {
-  /** 'skipped' | 'irrelevant_flag' | 'connection_sent' | 'deal_room_opened' */
+  /** 'skipped' | 'irrelevant_flag' | 'interested_flag' | 'profile_viewed' | 'connection_sent' | 'deal_room_opened' */
   action: string;
   count: number;
 }
