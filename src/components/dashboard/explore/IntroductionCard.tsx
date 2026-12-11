@@ -110,7 +110,7 @@ export function IntroductionCard({
       )}
 
       {/* Actions */}
-      <div className="mt-auto flex items-center gap-2 pt-4">
+      <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
         <button
           type="button"
           onClick={() => onConnect(match)}
@@ -126,14 +126,33 @@ export function IntroductionCard({
         >
           View profile
         </button>
-        <button
-          type="button"
-          onClick={() => onSkip(match)}
-          className="ml-auto flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface-container"
-        >
-          <Icon name="close" size={14} />
-          Skip
-        </button>
+        <div className="ml-auto flex items-center gap-1">
+          {/* Like and flag are visual only for now. */}
+          <button
+            type="button"
+            aria-label="Like"
+            title="Like"
+            className="flex items-center rounded-lg p-2 text-on-surface-variant transition-colors hover:bg-surface-container"
+          >
+            <Icon name="favorite" size={18} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onSkip(match)}
+            className="flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface-container"
+          >
+            <Icon name="close" size={14} />
+            Skip
+          </button>
+          <button
+            type="button"
+            aria-label="Flag as irrelevant"
+            title="Flag as irrelevant"
+            className="flex items-center rounded-lg p-2 text-on-surface-variant transition-colors hover:bg-surface-container"
+          >
+            <Icon name="flag" size={18} />
+          </button>
+        </div>
       </div>
     </article>
   );
