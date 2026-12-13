@@ -7,6 +7,14 @@ import type { VerifyCheckoutPaymentData } from "@/types/api.types";
 
 interface PaymentConfirmedScreenProps {
   confirmation: VerifyCheckoutPaymentData;
+  /**
+   * This screen is itself rendered in place of the Membership screen at
+   * /dashboard/subscription, so a plain `href` to that same route is a
+   * same-route Link the router treats as a no-op click. A callback instead
+   * clears the local "just paid" state so the Membership screen actually
+   * shows.
+   */
+  onViewMembership: () => void;
 }
 
 const START_HERE_ITEMS = [
@@ -16,7 +24,7 @@ const START_HERE_ITEMS = [
 ];
 
 /** S33 — shown right after a checkout/verify success, confirming the membership is active. */
-export function PaymentConfirmedScreen({ confirmation }: PaymentConfirmedScreenProps) {
+export function PaymentConfirmedScreen({ confirmation, onViewMembership }: PaymentConfirmedScreenProps) {
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center px-4 py-12 text-center">
       <Card padding="lg" className="w-full">
@@ -50,7 +58,7 @@ export function PaymentConfirmedScreen({ confirmation }: PaymentConfirmedScreenP
             <Button href="/dashboard/explore" fullWidth>
               See my introductions
             </Button>
-            <Button href="/dashboard/subscription" variant="secondary" fullWidth>
+            <Button onClick={onViewMembership} variant="secondary" fullWidth>
               Membership details
             </Button>
           </div>

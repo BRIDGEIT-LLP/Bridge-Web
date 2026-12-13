@@ -2,6 +2,7 @@
 
 import { HomeGreetingHeader } from "./HomeGreetingHeader";
 import { DiscoveryTrialBanner } from "./DiscoveryTrialBanner";
+import { PaymentFailedBanner } from "./PaymentFailedBanner";
 import { HomeStatRow, type HomeStat } from "./HomeStatRow";
 import { TopIntroductionsPanel } from "./TopIntroductionsPanel";
 import { RequestsForYouPanel } from "./RequestsForYouPanel";
@@ -54,6 +55,7 @@ export function HomeScreen({ firstName, home }: { firstName: string; home: HomeD
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-6 md:p-8">
       <HomeGreetingHeader firstName={firstName} />
+      <PaymentFailedBanner membership={home.membership} />
       <DiscoveryTrialBanner membership={home.membership} />
       <HomeStatRow stats={buildStats(home)} />
 

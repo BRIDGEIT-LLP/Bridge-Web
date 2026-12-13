@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { getReferralOverview } from "@/services/subscription.service";
+import { copyToClipboard } from "@/lib/utils";
+import { avatarColorClass } from "@/components/dashboard/home/avatar-color";
+import { companyInitials } from "@/lib/explore-format";
 import type { ReferralOverviewData } from "@/types/api.types";
 
 /**
@@ -23,12 +27,12 @@ export function ReferralCard() {
 
   const handleCopy = async () => {
     if (!data) return;
-    try {
-      await navigator.clipboard.writeText(data.referral_code);
+    const succeeded = await copyToClipboard(data.referral_code);
+    if (succeeded) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard API can be unavailable — no-op.
+    } else {
+      toast.error("Couldn't copy the code. Please select and copy it manually.");
     }
   };
 
@@ -59,12 +63,18 @@ export function ReferralCard() {
       {data.referred.length > 0 && (
         <ul className="mt-4 flex flex-col gap-3 border-t border-outline-variant/20 pt-3">
           {data.referred.map((person, index) => (
-            <li key={`${person.name}-${index}`} className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
+            <li key={`${person.name}-${index}`} className="flex items-center gap-3">
+              <div
+                className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarColorClass(person.name)}`}
+              >
+                {companyInitials(person.name)}
+              </div>
+              <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-on-surface">{person.name}</p>
-                {person.organization_name && (
-                  <p className="truncate text-xs text-on-surface-variant">{person.organization_name}</p>
-                )}
+                <p className="truncate text-xs text-on-surface-variant">
+                  {person.organization_name ? `${person.organization_name} · ` : ""}
+                  {person.date}
+                </p>
               </div>
               <span
                 className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${

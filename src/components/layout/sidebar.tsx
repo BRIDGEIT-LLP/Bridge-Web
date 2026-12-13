@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/Icon";
 import { BrandLockup } from "@/components/layout/navbar";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { SwitchUserModal } from "@/components/dashboard/SwitchUserModal";
+import { PaymentFailedSidebarCard } from "@/components/layout/PaymentFailedSidebarCard";
 import { getNavForRole, SUPPORT_NAV } from "@/lib/dashboard-nav";
 import { isStaffRole, isUserRole } from "@/lib/roles";
 import { fetchVerificationQueue } from "@/services/admin.service";
@@ -191,6 +192,7 @@ export function DashboardSidebar({ open = false, onClose }: DashboardSidebarProp
 
       {/* Bottom-pinned: switch user (user roles only) + profile + support + logout */}
       <div className="border-t border-outline-variant/30 p-3">
+        {!railCollapsed && <PaymentFailedSidebarCard role={role} />}
         {isUserRole(role) && (
           <button
             type="button"

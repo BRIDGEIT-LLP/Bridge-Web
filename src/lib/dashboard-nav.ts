@@ -19,7 +19,7 @@ export interface NavItem {
 }
 
 // Items shared across the three user roles — declared once, reused below.
-const DASHBOARD: NavItem = { key: "dashboard", label: "Dashboard", icon: "space_dashboard", route: "/dashboard" };
+const DASHBOARD: NavItem = { key: "dashboard", label: "Home", icon: "space_dashboard", route: "/dashboard" };
 // Reels temporarily hidden from all roles — uncomment to restore.
 // const REELS: NavItem = { key: "reels", label: "Reels", icon: "smart_display", route: "/dashboard/reels" };
 const AI_INSIGHTS: NavItem = { key: "ai-insights", label: "AI Insights", icon: "auto_awesome", route: "/dashboard/ai-insights" };

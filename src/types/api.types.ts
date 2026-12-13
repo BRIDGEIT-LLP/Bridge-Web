@@ -1443,12 +1443,13 @@ export interface SubscriptionInvoice {
   /** Only set once this payment succeeded — null for pending/failed/refunded rows. */
   invoice_number: string | null;
   plan_name: string | null;
-  billing_cycle: "monthly" | "yearly";
+  billing_cycle: "monthly" | "yearly" | null;
   amount: number;
   base_amount: number | null;
   gst_amount: number | null;
   currency: string;
-  status: "pending" | "success" | "failed" | "refunded";
+  /** "trial" is a synthetic row representing the Discovery trial — no real payment behind it. */
+  status: "pending" | "success" | "failed" | "refunded" | "trial";
   payment_method: string | null;
   /** Human-readable date (dd MMM yyyy), only set once paid. */
   paid_at: string | null;
@@ -1507,6 +1508,20 @@ export interface CancelSubscriptionResponse {
   data?: CancelSubscriptionData;
 }
 
+/** "Keep my membership" — undoes a pending cancellation. Same shape as cancel, with cancel_at_period_end back to false. */
+export interface ReactivateSubscriptionData {
+  subscription_id: number;
+  end_date: string;
+  cancel_at_period_end: boolean;
+}
+
+/** Envelope returned by POST /api/v1/subscriptions/reactivate. */
+export interface ReactivateSubscriptionResponse {
+  success?: boolean;
+  message?: string;
+  data?: ReactivateSubscriptionData;
+}
+
 /* ===========================================================================
  * Referral / "Vouch for someone" (FRD §3.7)
  * GET /api/v1/subscriptions/referral
@@ -1518,6 +1533,8 @@ export interface ReferredUser {
   status: "pending" | "applied";
   /** Human-readable date (dd MMM yyyy), only set once the credit has applied. */
   applied_at: string | null;
+  /** Human-readable date (dd MMM yyyy) to show next to the name — applied_at once applied, otherwise when they redeemed the code. */
+  date: string;
 }
 
 export interface ReferralOverviewData {
