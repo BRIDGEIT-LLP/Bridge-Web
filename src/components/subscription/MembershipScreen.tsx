@@ -5,11 +5,14 @@ import { toast } from "sonner";
 import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { getInvoices, cancelSubscription } from "@/services/subscription.service";
+import { getInvoices, cancelSubscription, reactivateSubscription } from "@/services/subscription.service";
 import { fetchConnectionUsage, type ConnectionUsage } from "@/services/connections.service";
+import { daysUntil } from "@/lib/subscription-dates";
 import { ReferralCard } from "./ReferralCard";
 import { InvoiceDetailModal } from "./InvoiceDetailModal";
-import type { SubscriptionInvoice, UserSubscriptionData } from "@/types/api.types";
+import { CancelMembershipModal } from "./CancelMembershipModal";
+import { SwitchToAnnualModal } from "./SwitchToAnnualModal";
+import type { SubscriptionInvoice, SubscriptionPlan, UserSubscriptionData } from "@/types/api.types";
 import type { ApiError } from "@/lib/axios";
 
 interface MembershipScreenProps {
@@ -27,6 +30,11 @@ interface MembershipScreenProps {
   /** Re-opens Razorpay checkout for this subscription's existing plan (grace "Update payment" / suspended "Renew"). */
   onUpdatePayment: () => void;
   updatingPayment: boolean;
+  /** For the "Switch to annual?" confirm dialog's price/savings copy — null while plans are still loading. */
+  yearlyPlan: SubscriptionPlan | null;
+  yearlySavings: number | null;
+  /** Confirmed "Switch to annual" — pays for the yearly plan directly (skips the full picker, the plan/price is already known). */
+  onConfirmSwitchToAnnual: () => void;
 }
 
 const STATUS_BADGES: Record<UserSubscriptionData["status"], { label: string; className: string; icon: string }> = {
@@ -44,34 +52,12 @@ const formatInr = (amount: number) =>
     amount
   );
 
-const MONTH_ABBREVIATIONS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-];
-
-/** Parses the backend's "dd MMM yyyy" date strings (e.g. "11 Dec 2026") back into a Date. */
-const parseDdMmmYyyy = (value: string): Date | null => {
-  const match = /^(\d{1,2}) (\w{3}) (\d{4})$/.exec(value.trim());
-  if (!match) return null;
-  const monthIndex = MONTH_ABBREVIATIONS.indexOf(match[2]);
-  if (monthIndex === -1) return null;
-  return new Date(Number(match[3]), monthIndex, Number(match[1]));
-};
-
-/** Whole calendar days between today and the given "dd MMM yyyy" date string, or null if unparseable. */
-const daysUntil = (value: string): number | null => {
-  const target = parseDdMmmYyyy(value);
-  if (!target) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  target.setHours(0, 0, 0, 0);
-  return Math.round((target.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
-};
-
 const INVOICE_STATUS_STYLES: Record<SubscriptionInvoice["status"], string> = {
   success: "bg-green-100 text-green-700",
   pending: "bg-amber-100 text-amber-700",
   failed: "bg-red-100 text-red-700",
   refunded: "bg-surface-container-high text-on-surface-variant",
+  trial: "bg-blue-100 text-blue-700",
 };
 
 /** S31 — membership/billing screen, shown when the user has an active subscription. */
@@ -81,10 +67,16 @@ export function MembershipScreen({
   onSwitchPlan,
   onUpdatePayment,
   updatingPayment,
+  yearlyPlan,
+  yearlySavings,
+  onConfirmSwitchToAnnual,
 }: MembershipScreenProps) {
   const [invoices, setInvoices] = useState<SubscriptionInvoice[]>([]);
   const [loadingInvoices, setLoadingInvoices] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [reactivating, setReactivating] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showSwitchAnnualModal, setShowSwitchAnnualModal] = useState(false);
   const [usage, setUsage] = useState<ConnectionUsage | null>(null);
   const [openInvoiceId, setOpenInvoiceId] = useState<number | null>(null);
 
@@ -124,17 +116,13 @@ export function MembershipScreen({
       .catch(() => setUsage(null));
   }, []);
 
-  const handleCancel = async () => {
-    const confirmed = window.confirm(
-      `Your membership will stay active until ${subscription.end_date} and won't renew after that. Continue?`
-    );
-    if (!confirmed) return;
-
+  const handleConfirmCancel = async () => {
     setCancelling(true);
     try {
       const result = await cancelSubscription();
       if (result.success) {
         toast.success(result.message ?? "Your membership will not renew.");
+        setShowCancelModal(false);
         onRefresh();
       } else {
         toast.error(result.message ?? "Failed to cancel membership. Please try again.");
@@ -144,6 +132,24 @@ export function MembershipScreen({
       toast.error(apiErr.message ?? "Failed to cancel membership. Please try again.");
     } finally {
       setCancelling(false);
+    }
+  };
+
+  const handleReactivate = async () => {
+    setReactivating(true);
+    try {
+      const result = await reactivateSubscription();
+      if (result.success) {
+        toast.success(result.message ?? "Your membership will continue to renew.");
+        onRefresh();
+      } else {
+        toast.error(result.message ?? "Failed to update your membership. Please try again.");
+      }
+    } catch (err) {
+      const apiErr = err as ApiError;
+      toast.error(apiErr.message ?? "Failed to update your membership. Please try again.");
+    } finally {
+      setReactivating(false);
     }
   };
 
@@ -233,12 +239,31 @@ export function MembershipScreen({
       )}
 
       {subscription.status === "active" && subscription.cancel_at_period_end && (
-        <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <Icon name="info" size={18} className="mt-0.5 shrink-0" />
-          <span>
-            Your membership won&apos;t renew after <span className="font-semibold">{subscription.end_date}</span>.
-            You&apos;ll keep full access until then.
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:flex-row sm:items-center sm:justify-between">
+          <span className="flex items-start gap-3">
+            <Icon name="info" size={18} className="mt-0.5 shrink-0" />
+            <span>
+              Your membership ends{" "}
+              {daysRemaining === null ? (
+                <>on <span className="font-semibold">{subscription.end_date}</span></>
+              ) : daysRemaining <= 0 ? (
+                <span className="font-semibold">today</span>
+              ) : (
+                <>
+                  in <span className="font-semibold">{daysRemaining} day{daysRemaining === 1 ? "" : "s"}</span>
+                </>
+              )}
+              . You won&apos;t be charged again.
+            </span>
           </span>
+          <button
+            type="button"
+            onClick={handleReactivate}
+            disabled={reactivating}
+            className="shrink-0 rounded-lg bg-surface-container-lowest px-4 py-2 text-center text-xs font-bold text-primary ring-1 ring-inset ring-primary/30 transition-colors hover:bg-primary-container/20 disabled:opacity-50 sm:text-sm"
+          >
+            {reactivating ? "Updating…" : "Keep my membership"}
+          </button>
         </div>
       )}
 
@@ -275,6 +300,13 @@ export function MembershipScreen({
                       : "Renews on"}
                 </p>
                 <p className="mt-1 text-sm font-semibold text-on-surface">{subscription.end_date}</p>
+                {(subscription.status === "trial" || subscription.status === "active") &&
+                  daysRemaining !== null &&
+                  daysRemaining >= 0 && (
+                    <p className="mt-0.5 text-xs font-semibold text-red-600">
+                      {daysRemaining === 0 ? "Ends today" : `${daysRemaining} day${daysRemaining === 1 ? "" : "s"} left`}
+                    </p>
+                  )}
               </div>
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Plan</p>
@@ -307,22 +339,43 @@ export function MembershipScreen({
             </div>
 
             {subscription.status === "active" && (
-              <div className="mt-6 flex flex-col gap-3 border-t border-outline-variant/20 pt-5 sm:flex-row">
-                {subscription.billing_cycle === "monthly" && (
-                  <Button variant="secondary" onClick={() => onSwitchPlan("yearly")}>
-                    Switch to annual and save
-                  </Button>
+              <div className="mt-6 border-t border-outline-variant/20 pt-5">
+                {!subscription.cancel_at_period_end && daysRemaining !== null && daysRemaining >= 0 && (
+                  <p className="mb-3 text-sm text-on-surface-variant">
+                    {daysRemaining === 0
+                      ? "Renews today."
+                      : `Renews in ${daysRemaining} day${daysRemaining === 1 ? "" : "s"}.`}
+                  </p>
                 )}
-                {!subscription.cancel_at_period_end && (
-                  <button
-                    type="button"
-                    onClick={handleCancel}
-                    disabled={cancelling}
-                    className="inline-flex h-12 items-center justify-center rounded-xl px-6 text-sm font-bold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
-                  >
-                    {cancelling ? "Cancelling…" : "Cancel membership"}
-                  </button>
-                )}
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  {subscription.billing_cycle === "monthly" && (
+                    <Button
+                      variant="secondary"
+                      disabled={!yearlyPlan}
+                      onClick={() => setShowSwitchAnnualModal(true)}
+                    >
+                      Switch to annual and save 10%
+                    </Button>
+                  )}
+                  {subscription.cancel_at_period_end ? (
+                    <button
+                      type="button"
+                      onClick={handleReactivate}
+                      disabled={reactivating}
+                      className="inline-flex h-12 items-center justify-center rounded-xl px-6 text-sm font-bold text-primary ring-1 ring-inset ring-primary/30 transition-colors hover:bg-primary-container/20 disabled:opacity-50"
+                    >
+                      {reactivating ? "Updating…" : "Keep my membership"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowCancelModal(true)}
+                      className="inline-flex h-12 items-center justify-center rounded-xl px-6 text-sm font-bold text-red-600 transition-colors hover:bg-red-50"
+                    >
+                      Cancel membership
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </Card>
@@ -407,6 +460,28 @@ export function MembershipScreen({
       {/* key forces a fresh instance per invoice — avoids any chance of stale
           data from a previous invoice flashing before the new one loads. */}
       <InvoiceDetailModal key={openInvoiceId ?? "closed"} transactionId={openInvoiceId} onClose={() => setOpenInvoiceId(null)} />
+
+      <CancelMembershipModal
+        open={showCancelModal}
+        onClose={() => setShowCancelModal(false)}
+        onConfirm={handleConfirmCancel}
+        confirming={cancelling}
+        endDate={subscription.end_date}
+      />
+
+      {yearlyPlan && (
+        <SwitchToAnnualModal
+          open={showSwitchAnnualModal}
+          onClose={() => setShowSwitchAnnualModal(false)}
+          onConfirm={() => {
+            setShowSwitchAnnualModal(false);
+            onConfirmSwitchToAnnual();
+          }}
+          confirming={updatingPayment}
+          yearlyPlan={yearlyPlan}
+          savings={yearlySavings ?? 0}
+        />
+      )}
     </div>
   );
 }

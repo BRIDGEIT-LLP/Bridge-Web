@@ -54,6 +54,10 @@ export interface HomeDashboardData {
   membership: {
     hasActiveSubscription: boolean | null;
     trialDaysRemaining: number | null;
+    /** Current subscription status (e.g. "grace" once a payment has failed twice), null if unknown. */
+    status: string | null;
+    /** Human-readable date (dd MMM yyyy) the grace period ends, only set while status is "grace". */
+    gracePeriodEndsAt: string | null;
   };
   vouch: VouchWidgetData;
 }

@@ -21,6 +21,10 @@ const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: "netbanking", label: "Net banking" },
 ];
 
+// A UPI VPA's handle (after the @) is an issuing bank/app code — always letters,
+// never a dotted domain — so this also rejects an email address typed in by mistake.
+const UPI_ID_REGEX = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/;
+
 const formatInr = (amount: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(
     amount
@@ -122,6 +126,10 @@ export function SubscriptionPlansScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const trimmedUpiId = upiId.trim();
+  const isUpiIdValid = trimmedUpiId === "" || UPI_ID_REGEX.test(trimmedUpiId);
+  const upiError = !isUpiIdValid ? "Enter a valid UPI ID, e.g. name@okhdfc — not an email address." : undefined;
+
   const selectedPlan = plans.find((p) => p.id === selectedPlanId) ?? null;
   const monthlyPlan = plans.find((p) => p.billing_cycle === "monthly");
   const yearlyPlan = plans.find((p) => p.billing_cycle === "yearly");
@@ -147,6 +155,7 @@ export function SubscriptionPlansScreen() {
 
   const handlePay = () => {
     if (!selectedPlan || isSelectedPlanLockedOut) return;
+    if (method === "upi" && !isUpiIdValid) return;
     payForPlan(selectedPlan.id);
   };
 
@@ -161,7 +170,17 @@ export function SubscriptionPlansScreen() {
   }
 
   if (confirmed) {
-    return <PaymentConfirmedScreen confirmation={confirmed} />;
+    return (
+      <PaymentConfirmedScreen
+        confirmation={confirmed}
+        onViewMembership={() => {
+          setConfirmed(null);
+          setShowPicker(false);
+          setLockedToYearly(false);
+          load();
+        }}
+      />
+    );
   }
 
   if (currentSubscription && !showPicker) {
@@ -185,6 +204,11 @@ export function SubscriptionPlansScreen() {
         }}
         onUpdatePayment={() => payForPlan(currentSubscription.plan_id)}
         updatingPayment={paying}
+        yearlyPlan={yearlyPlan ?? null}
+        yearlySavings={yearlySavings}
+        onConfirmSwitchToAnnual={() => {
+          if (yearlyPlan) payForPlan(yearlyPlan.id);
+        }}
       />
     );
   }
@@ -272,6 +296,7 @@ export function SubscriptionPlansScreen() {
                   placeholder="name@okhdfc"
                   value={upiId}
                   onChange={(e) => setUpiId(e.target.value)}
+                  error={upiError}
                 />
               )}
               {method !== "upi" && (
@@ -355,7 +380,7 @@ export function SubscriptionPlansScreen() {
                     fullWidth
                     className="mt-4"
                     leadingIcon="lock"
-                    disabled={paying || isSelectedPlanLockedOut}
+                    disabled={paying || isSelectedPlanLockedOut || (method === "upi" && !isUpiIdValid)}
                     onClick={handlePay}
                   >
                     {paying ? "Processing…" : `Pay ${formatInr(selectedPlan.total_amount)}`}

@@ -331,6 +331,8 @@ export const API_ENDPOINTS = {
   SUBSCRIPTION_INVOICE_PDF: (transactionId: number) => `${SUBSCRIPTIONS}/invoices/${transactionId}/pdf`,
   // Stop auto-renewal at the end of the current period (POST).
   SUBSCRIPTION_CANCEL: `${SUBSCRIPTIONS}/cancel`,
+  // "Keep my membership" — undo a pending cancellation (POST).
+  SUBSCRIPTION_REACTIVATE: `${SUBSCRIPTIONS}/reactivate`,
   // Fetch the authenticated user's referral code + who they've referred (GET).
   SUBSCRIPTION_REFERRAL: `${SUBSCRIPTIONS}/referral`,
   // Log a paywall-modal impression (POST). Body: { action }.

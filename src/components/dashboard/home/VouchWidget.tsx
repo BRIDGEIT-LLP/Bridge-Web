@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
+import { copyToClipboard } from "@/lib/clipboard";
 import type { VouchWidgetData } from "@/types/dashboard";
 
 /**
@@ -18,12 +20,12 @@ export function VouchWidget({ vouch }: { vouch: VouchWidgetData }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(vouch.vouchCode);
+    const succeeded = await copyToClipboard(vouch.vouchCode);
+    if (succeeded) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard API can be unavailable (older browsers, insecure context) — no-op.
+    } else {
+      toast.error("Couldn't copy the code. Please select and copy it manually.");
     }
   };
 

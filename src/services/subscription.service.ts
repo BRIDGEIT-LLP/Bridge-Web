@@ -14,6 +14,7 @@ import type {
   SubscriptionInvoiceDetail,
   SubscriptionInvoiceDetailResponse,
   CancelSubscriptionResponse,
+  ReactivateSubscriptionResponse,
   ReferralOverviewData,
   ReferralOverviewResponse,
 } from "@/types/api.types";
@@ -165,6 +166,18 @@ export async function downloadInvoicePdf(transactionId: number, invoiceNumber: s
 export async function cancelSubscription(): Promise<CancelSubscriptionResponse> {
   const { data } = await api.post<CancelSubscriptionResponse>(
     API_ENDPOINTS.SUBSCRIPTION_CANCEL
+  );
+  return data;
+}
+
+/**
+ * "Keep my membership" — undo a pending cancellation while the current
+ * period is still active.
+ * POST /api/v1/subscriptions/reactivate
+ */
+export async function reactivateSubscription(): Promise<ReactivateSubscriptionResponse> {
+  const { data } = await api.post<ReactivateSubscriptionResponse>(
+    API_ENDPOINTS.SUBSCRIPTION_REACTIVATE
   );
   return data;
 }
