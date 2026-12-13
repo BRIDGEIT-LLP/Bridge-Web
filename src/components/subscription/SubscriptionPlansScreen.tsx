@@ -21,9 +21,10 @@ const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: "netbanking", label: "Net banking" },
 ];
 
-// A UPI VPA's handle (after the @) is an issuing bank/app code — always letters,
-// never a dotted domain — so this also rejects an email address typed in by mistake.
-const UPI_ID_REGEX = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/;
+// A UPI VPA's handle (after the @) is an issuing bank/app code — it never contains a
+// dot, unlike an email domain (user@gmail.com) — so this rejects an email typed in by
+// mistake without also rejecting a legitimate handle that happens to contain a digit.
+const UPI_ID_REGEX = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z0-9\-]{2,64}$/;
 
 const formatInr = (amount: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(

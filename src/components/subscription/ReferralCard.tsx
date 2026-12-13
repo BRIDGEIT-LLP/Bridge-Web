@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { getReferralOverview } from "@/services/subscription.service";
-import { copyToClipboard } from "@/lib/clipboard";
+import { copyToClipboard } from "@/lib/utils";
 import { avatarColorClass } from "@/components/dashboard/home/avatar-color";
 import { companyInitials } from "@/lib/explore-format";
 import type { ReferralOverviewData } from "@/types/api.types";

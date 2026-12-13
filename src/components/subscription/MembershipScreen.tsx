@@ -351,7 +351,7 @@ export function MembershipScreen({
                   {subscription.billing_cycle === "monthly" && (
                     <Button
                       variant="secondary"
-                      disabled={!yearlyPlan}
+                      disabled={!yearlyPlan || updatingPayment}
                       onClick={() => setShowSwitchAnnualModal(true)}
                     >
                       Switch to annual and save 10%

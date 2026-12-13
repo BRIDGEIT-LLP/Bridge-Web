@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
-import { copyToClipboard } from "@/lib/clipboard";
+import { copyToClipboard } from "@/lib/utils";
 import type { VouchWidgetData } from "@/types/dashboard";
 
 /**
