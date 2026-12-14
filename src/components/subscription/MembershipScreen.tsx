@@ -58,6 +58,7 @@ const INVOICE_STATUS_STYLES: Record<SubscriptionInvoice["status"], string> = {
   failed: "bg-red-100 text-red-700",
   refunded: "bg-surface-container-high text-on-surface-variant",
   trial: "bg-blue-100 text-blue-700",
+  cancelled: "bg-surface-container-high text-on-surface-variant",
 };
 
 /** S31 — membership/billing screen, shown when the user has an active subscription. */
@@ -316,14 +317,6 @@ export function MembershipScreen({
                     : subscription.billing_cycle === "yearly"
                       ? "Annual"
                       : "Monthly"}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                  Auto-renew
-                </p>
-                <p className="mt-1 text-sm font-semibold text-on-surface">
-                  {subscription.cancel_at_period_end ? "Off" : "On"}
                 </p>
               </div>
               {usage && (

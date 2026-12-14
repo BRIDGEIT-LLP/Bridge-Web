@@ -1398,6 +1398,10 @@ export interface VerifyCheckoutPaymentData {
   end_date: string;
   transaction_id: number;
   gateway_payment_id: string;
+  plan_name: string | null;
+  amount: number;
+  invoice_number: string | null;
+  payment_method: string | null;
 }
 
 /** Envelope returned by POST /api/v1/subscriptions/checkout/verify. */
@@ -1449,7 +1453,7 @@ export interface SubscriptionInvoice {
   gst_amount: number | null;
   currency: string;
   /** "trial" is a synthetic row representing the Discovery trial — no real payment behind it. */
-  status: "pending" | "success" | "failed" | "refunded" | "trial";
+  status: "pending" | "success" | "failed" | "refunded" | "trial" | "cancelled";
   payment_method: string | null;
   /** Human-readable date (dd MMM yyyy), only set once paid. */
   paid_at: string | null;
