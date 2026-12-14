@@ -279,6 +279,8 @@ export const API_ENDPOINTS = {
   // Every negotiation thread ever started in this room (all rounds, oldest → newest overall).
   // The caller's own unsent funding-offer draft, or null. GET.
   DEAL_ROOM_FUNDING_OFFER_DRAFT: (id: string) => `${DEAL_ROOMS}/${id}/offers/draft`,
+  /** Every offer (given / received / countered) the logged-in user is a party to, across rooms. */
+  MY_FUNDING_OFFERS: `${DEAL_ROOMS}/offers`,
   DEAL_ROOM_FUNDING_OFFER_ALL_THREADS: (id: string) => `${DEAL_ROOMS}/${id}/offers/all`,
   // B2B Term Sheet (Stage 2: Negotiation, B2B ↔ B2B only). Mirrors the Funding Offer
   // split: Save goes over the socket (update_term_sheet); these two are reads only,
