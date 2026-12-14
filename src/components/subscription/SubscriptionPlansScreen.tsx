@@ -220,11 +220,12 @@ export function SubscriptionPlansScreen() {
         {currentSubscription ? (
           <button
             type="button"
+            disabled={paying}
             onClick={() => {
               setShowPicker(false);
               setLockedToYearly(false);
             }}
-            className="text-sm font-medium text-primary hover:underline"
+            className="text-sm font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50"
           >
             Membership
           </button>
