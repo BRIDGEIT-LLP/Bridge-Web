@@ -40,6 +40,10 @@ export function PaymentFailedSidebarCard({ role }: { role: Role | null }) {
       })
       .catch(() => {
         // Best-effort — not seeing this card is better than breaking the sidebar.
+        // Still must reset on a role switch: otherwise a fetch error for the new
+        // role would leave the previous role's card showing, the same stale-state
+        // problem as above.
+        if (!ignore) setStatus(null);
       });
     return () => {
       ignore = true;
