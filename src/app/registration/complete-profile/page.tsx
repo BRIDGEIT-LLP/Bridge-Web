@@ -224,6 +224,7 @@ function toUserProfilePayload(values: CompleteProfileForm, role: string): UserPr
   if (role === "startup") {
     const s = values.startup;
     const team = parseTeamSize(s.teamSize);
+    const raiseInr = crToRupees(s.raisingCr);
     return prune({
       ...common,
       organization_name: values.legalName,
@@ -231,10 +232,10 @@ function toUserProfilePayload(values: CompleteProfileForm, role: string): UserPr
       company_website_url: s.websiteUrl,
       startup_industry_sector: s.industrySectors,
       funding_stage: s.fundingStage,
-      funding_currency: s.fundingCurrency,
-      // The optional legacy min/max win; otherwise the new UI's single "Raising (₹ Cr)" becomes the ask.
+      // The visible "Raising (₹ Cr)" is the ask; the hidden legacy amount is only a fallback for older profiles.
+      funding_currency: raiseInr !== undefined ? "INR" : s.fundingCurrency,
       funding_ask_amt_min: toFloat(s.fundingMin),
-      funding_ask_amt_max: toFloat(s.fundingMax) ?? crToRupees(s.raisingCr),
+      funding_ask_amt_max: raiseInr ?? toFloat(s.fundingMax),
       use_of_funds: s.useOfFunds,
       team_size_min: team.min,
       team_size_max: team.max,
@@ -252,15 +253,17 @@ function toUserProfilePayload(values: CompleteProfileForm, role: string): UserPr
 
   if (role === "investor") {
     const i = values.investor;
+    const minInr = crToRupees(i.ticketMinCr);
+    const maxInr = crToRupees(i.ticketMaxCr);
     return prune({
       ...common,
       organization_name: values.legalName,
       linkedin_profile_url: i.linkedinUrl,
       company_website_url: i.websiteUrl,
-      // The optional legacy currency + min/max win; otherwise the new UI's ₹ Cr cheque range is stored in INR.
-      ticket_size_amt_min: toFloat(i.ticketMin) ?? crToRupees(i.ticketMinCr),
-      ticket_size_amt_max: toFloat(i.ticketMax) ?? crToRupees(i.ticketMaxCr),
-      ticket_currency: toFloat(i.ticketMin) !== undefined || toFloat(i.ticketMax) !== undefined ? i.ticketCurrency : "INR",
+      // The visible ₹ Cr cheque range wins; the hidden legacy amounts are only a fallback for older profiles.
+      ticket_size_amt_min: minInr ?? toFloat(i.ticketMin),
+      ticket_size_amt_max: maxInr ?? toFloat(i.ticketMax),
+      ticket_currency: minInr !== undefined || maxInr !== undefined ? "INR" : i.ticketCurrency,
       prefrerred_investment_stage: i.investmentStages,
       investor_sector_preference: i.sectorPreferences,
       geographic_investment_preference: i.geoCountries,

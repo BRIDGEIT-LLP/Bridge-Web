@@ -1,20 +1,12 @@
 import { api } from "@/lib/axios";
 import { API_ENDPOINTS } from "@/config/constant";
-import type { ExploreMatch, ExploreMatchesResponse } from "@/types/api.types";
+import type { ExploreMatch, ExploreMatchesResponse, MatchCardAction } from "@/types/api.types";
 
 /**
  * Explore data — the Matching Engine results powering the swipe deck + grid.
  *
  * Backed by the live `GET /api/v1/matching` endpoint; auth rides on the httpOnly
  * session cookie (the axios instance sets `withCredentials`).
- *
- * NOTE: matching-event logging (`POST /api/v1/matching/events`) was removed — the
- * route is not registered on the backend, so every call 404'd: one per match on each
- * Explore load, plus one per swipe. Bridge-Server HAS the controller written
- * (`controllers/matchingEventController.js`, model + repository too); it is simply
- * never mounted in `routes/matchingRoutes.js`, which only registers `/profiles`.
- * Re-add the calls here once that route exists — the Matching Engine admin dashboard
- * reads its stats from the events this used to write.
  */
 
 /** Daily connection-request allowance. Carried on the same response as the matches —
@@ -45,4 +37,18 @@ export async function fetchExploreMatches(): Promise<ExploreMatchesResult> {
     matches: data.data.matches,
     limit: { total, remaining: data.data.requestsRemaining ?? total },
   };
+}
+
+/** Log a card action for matching analytics. Fire-and-forget: never blocks or
+ *  interrupts the user, so failures are ignored. */
+export function logMatchEvent(match: ExploreMatch, action: MatchCardAction): void {
+  api
+    .post(API_ENDPOINTS.MATCHING_LOG_EVENT, {
+      matchProfileId: match.profileId,
+      matchRoleId: match.roleId,
+      action,
+      compatibilityScore: match.compatibility,
+      matchSector: match.primary_sector?.[0] ?? null,
+    })
+    .catch(() => {});
 }

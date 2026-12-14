@@ -10,8 +10,11 @@ import type { HomeDashboardData } from "@/types/dashboard";
 export function DiscoveryTrialBanner({ membership }: { membership: HomeDashboardData["membership"] }) {
   // `false` is the only value that means "confirmed on the free trial" — `true` and
   // `null` (status unknown) must both suppress the banner, so a lookup failure never
-  // tells a paying member they're on trial.
-  if (membership.hasActiveSubscription !== false) {
+  // tells a paying member they're on trial. A `grace`/`suspended` subscription also
+  // reads as `hasActiveSubscription: false` (neither status counts as "active premium"
+  // for the matching lookup) but is a lapsed/failed payment, not a trial — PaymentFailedBanner
+  // (grace) or the Membership screen (suspended) already cover those, so this must not.
+  if (membership.hasActiveSubscription !== false || membership.status === "grace" || membership.status === "suspended") {
     return null;
   }
 

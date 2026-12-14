@@ -19,14 +19,22 @@ import type { ExploreMatch } from "@/types/api.types";
  */
 export function IntroductionCard({
   match,
+  liked,
+  flagged,
   onConnect,
   onViewProfile,
   onSkip,
+  onLike,
+  onFlag,
 }: {
   match: ExploreMatch;
+  liked: boolean;
+  flagged: boolean;
   onConnect: (match: ExploreMatch) => void;
   onViewProfile: (match: ExploreMatch) => void;
   onSkip: (match: ExploreMatch) => void;
+  onLike: (match: ExploreMatch) => void;
+  onFlag: (match: ExploreMatch) => void;
 }) {
   const fullName = [match.first_name, match.last_name].filter(Boolean).join(" ").trim();
   const title = fullName || match.organization_name;
@@ -110,7 +118,7 @@ export function IntroductionCard({
       )}
 
       {/* Actions */}
-      <div className="mt-auto flex items-center gap-2 pt-4">
+      <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
         <button
           type="button"
           onClick={() => onConnect(match)}
@@ -126,14 +134,36 @@ export function IntroductionCard({
         >
           View profile
         </button>
-        <button
-          type="button"
-          onClick={() => onSkip(match)}
-          className="ml-auto flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface-container"
-        >
-          <Icon name="close" size={14} />
-          Skip
-        </button>
+        <div className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onLike(match)}
+            aria-label="Like"
+            aria-pressed={liked}
+            title="Like"
+            className={`flex items-center rounded-lg p-2 transition-colors hover:bg-surface-container ${liked ? "text-primary" : "text-on-surface-variant"}`}
+          >
+            <Icon name="favorite" size={18} filled={liked} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onSkip(match)}
+            className="flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-on-surface-variant transition-colors hover:bg-surface-container"
+          >
+            <Icon name="close" size={14} />
+            Skip
+          </button>
+          <button
+            type="button"
+            onClick={() => onFlag(match)}
+            aria-label="Flag as irrelevant"
+            aria-pressed={flagged}
+            title="Flag as irrelevant"
+            className={`flex items-center rounded-lg p-2 transition-colors hover:bg-surface-container ${flagged ? "text-error" : "text-on-surface-variant"}`}
+          >
+            <Icon name="flag" size={18} filled={flagged} />
+          </button>
+        </div>
       </div>
     </article>
   );
