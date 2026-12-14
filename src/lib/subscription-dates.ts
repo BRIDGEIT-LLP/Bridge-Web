@@ -20,3 +20,11 @@ export const daysUntil = (value: string): number | null => {
   target.setHours(0, 0, 0, 0);
   return Math.round((target.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
 };
+
+/** Whole calendar days between two "dd MMM yyyy" date strings, or null if either is unparseable. */
+export const daysBetween = (from: string, to: string): number | null => {
+  const start = parseDdMmmYyyy(from);
+  const end = parseDdMmmYyyy(to);
+  if (!start || !end) return null;
+  return Math.round((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000));
+};
