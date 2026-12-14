@@ -39,7 +39,7 @@ interface MembershipScreenProps {
 
 const STATUS_BADGES: Record<UserSubscriptionData["status"], { label: string; className: string; icon: string }> = {
   active: { label: "Active", className: "bg-green-100 text-green-700", icon: "check_circle" },
-  grace: { label: "Read-only", className: "bg-red-100 text-red-700", icon: "lock" },
+  grace: { label: "Payment failed", className: "bg-red-100 text-red-700", icon: "lock" },
   suspended: { label: "Ended", className: "bg-amber-100 text-amber-700", icon: "error" },
   pending: { label: "Pending", className: "bg-surface-container-high text-on-surface-variant", icon: "schedule" },
   trial: { label: "Trial", className: "bg-blue-100 text-blue-700", icon: "stars" },
