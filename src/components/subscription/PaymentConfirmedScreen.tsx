@@ -23,6 +23,9 @@ const START_HERE_ITEMS = [
   "Answer requests waiting for you",
 ];
 
+const formatInr = (amount: number) =>
+  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
+
 /** S33 — shown right after a checkout/verify success, confirming the membership is active. */
 export function PaymentConfirmedScreen({ confirmation, onViewMembership }: PaymentConfirmedScreenProps) {
   return (
@@ -40,7 +43,31 @@ export function PaymentConfirmedScreen({ confirmation, onViewMembership }: Payme
             <span className="font-semibold text-on-surface">{confirmation.end_date}</span>.
           </p>
 
-          <div className="mt-8 w-full rounded-xl bg-surface-container-low p-5 text-left">
+          <div className="mt-6 w-full rounded-xl bg-surface-container-low p-5 text-left">
+            <p className="font-label text-xs font-bold tracking-wide text-on-surface-variant">
+              RECEIPT
+            </p>
+            <dl className="mt-3 flex flex-col gap-2 text-sm">
+              <div className="flex items-center justify-between">
+                <dt className="text-on-surface-variant">Plan</dt>
+                <dd className="font-semibold text-on-surface">{confirmation.plan_name ?? "—"}</dd>
+              </div>
+              <div className="flex items-center justify-between">
+                <dt className="text-on-surface-variant">Amount paid</dt>
+                <dd className="font-semibold text-on-surface">{formatInr(confirmation.amount)}</dd>
+              </div>
+              <div className="flex items-center justify-between">
+                <dt className="text-on-surface-variant">Invoice</dt>
+                <dd className="font-semibold text-on-surface">{confirmation.invoice_number ?? "—"}</dd>
+              </div>
+              <div className="flex items-center justify-between">
+                <dt className="text-on-surface-variant">Renews on</dt>
+                <dd className="font-semibold text-on-surface">{confirmation.end_date}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="mt-6 w-full rounded-xl bg-surface-container-low p-5 text-left">
             <p className="font-label text-xs font-bold tracking-wide text-on-surface-variant">
               START HERE
             </p>
