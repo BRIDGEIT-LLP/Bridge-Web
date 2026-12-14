@@ -65,7 +65,11 @@ export function PaymentFailedSidebarCard({ role }: { role: Role | null }) {
   }
 
   if (status === "trial") {
-    const daysLeft = Math.max(trialDaysLeft ?? 0, 0);
+    // A null here means `end_date` didn't parse — showing "0 days left" in that
+    // case would look identical to an expiring-today trial, which is misleading.
+    // No card is safer than a wrong one.
+    if (trialDaysLeft === null) return null;
+    const daysLeft = Math.max(trialDaysLeft, 0);
     const daysLabel = daysLeft === 1 ? "1 day left" : `${daysLeft} days left`;
     // Elapsed fraction of the trial window — null (no total, e.g. an unparseable
     // date) hides the bar entirely rather than guessing a fill amount.
