@@ -350,6 +350,28 @@ export function MembershipScreen({
                       Switch to annual and save 10%
                     </Button>
                   )}
+                  {/* Interim behavior (2026-12-14 decision, see open_points #11): just
+                      re-runs checkout for the current plan, same as grace's "Update
+                      payment" — there's no saved payment method/mandate yet for this to
+                      actually change. Only safe to show within the same early-renewal
+                      window the backend allows a same-cycle re-purchase in
+                      (createCheckoutOrder's EARLY_RENEWAL_WINDOW_DAYS guard,
+                      isActiveExpiringSoon above) — outside that window the backend
+                      rejects the order ("already have an active membership on this
+                      billing cycle"), and re-running checkout mid-cycle would otherwise
+                      charge the card again and push the renewal date forward, which
+                      isn't what "change payment" should do. Real saved-method support is
+                      a separate, larger feature tracked for later. */}
+                  {isActiveExpiringSoon && (
+                    <button
+                      type="button"
+                      onClick={onUpdatePayment}
+                      disabled={updatingPayment}
+                      className="inline-flex h-12 items-center justify-center rounded-xl px-6 text-sm font-bold text-primary ring-1 ring-inset ring-primary/30 transition-colors hover:bg-primary-container/20 disabled:opacity-50"
+                    >
+                      {updatingPayment ? "Processing…" : "Change payment"}
+                    </button>
+                  )}
                   {subscription.cancel_at_period_end ? (
                     <button
                       type="button"
