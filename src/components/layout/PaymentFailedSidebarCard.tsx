@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { getUserSubscription } from "@/services/subscription.service";
-import { daysUntil } from "@/lib/subscription-dates";
+import { daysBetween, daysUntil } from "@/lib/subscription-dates";
 import { isUserRole, type Role } from "@/lib/roles";
 
 /** Small persistent card pinned near the bottom of the sidebar, visible on every
@@ -16,18 +16,26 @@ import { isUserRole, type Role } from "@/lib/roles";
 export function PaymentFailedSidebarCard({ role }: { role: Role | null }) {
   const [status, setStatus] = useState<"grace" | "trial" | null>(null);
   const [trialDaysLeft, setTrialDaysLeft] = useState<number | null>(null);
+  const [trialTotalDays, setTrialTotalDays] = useState<number | null>(null);
 
   useEffect(() => {
     if (!role || !isUserRole(role)) return;
     let ignore = false;
     getUserSubscription()
       .then((subscription) => {
-        if (ignore || !subscription) return;
-        if (subscription.status === "grace") {
+        if (ignore) return;
+        // Always set a definite value, including the "neither" case — this effect
+        // re-runs on `role` change (e.g. the sidebar's "Switch User" dev tool), so
+        // leaving the previous status in place when the new subscription is
+        // active/suspended/none would wrongly keep showing the old role's card.
+        if (subscription?.status === "grace") {
           setStatus("grace");
-        } else if (subscription.status === "trial") {
+        } else if (subscription?.status === "trial") {
           setStatus("trial");
           setTrialDaysLeft(daysUntil(subscription.end_date));
+          setTrialTotalDays(daysBetween(subscription.start_date, subscription.end_date));
+        } else {
+          setStatus(null);
         }
       })
       .catch(() => {
@@ -59,6 +67,12 @@ export function PaymentFailedSidebarCard({ role }: { role: Role | null }) {
   if (status === "trial") {
     const daysLeft = Math.max(trialDaysLeft ?? 0, 0);
     const daysLabel = daysLeft === 1 ? "1 day left" : `${daysLeft} days left`;
+    // Elapsed fraction of the trial window — null (no total, e.g. an unparseable
+    // date) hides the bar entirely rather than guessing a fill amount.
+    const elapsedPercent =
+      trialTotalDays && trialTotalDays > 0
+        ? Math.min(Math.max(((trialTotalDays - daysLeft) / trialTotalDays) * 100, 0), 100)
+        : null;
     return (
       <div className="mb-2 flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
         <span className="inline-flex w-fit items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">
@@ -66,6 +80,11 @@ export function PaymentFailedSidebarCard({ role }: { role: Role | null }) {
           Discovery trial
         </span>
         <p className="text-xs font-semibold text-on-surface">{daysLabel}</p>
+        {elapsedPercent !== null && (
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-amber-200/60">
+            <div className="h-full rounded-full bg-amber-500" style={{ width: `${elapsedPercent}%` }} />
+          </div>
+        )}
         <Link
           href="/dashboard/subscription"
           className="rounded-lg bg-primary px-3 py-2 text-center text-xs font-bold text-on-primary transition-colors hover:opacity-90"
