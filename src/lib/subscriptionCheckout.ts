@@ -99,7 +99,12 @@ export async function payForSubscriptionPlan(
       settled = true;
       const error = (response as { error?: { description?: string; reason?: string } })?.error;
       markCheckoutFailed(order.order_id, error?.description || error?.reason, true).catch(() => {});
-      onError(error?.description || "Payment failed. Please try again.");
+      // Deliberately no onError/toast here (product decision) — Checkout.js's own
+      // in-modal failure screen is the only feedback for this event, by design.
+      // Persistent state (the grace-period banner/badge, once escalation kicks in)
+      // covers the rest. This applies even to a first-time buyer or a suspended
+      // "Renew" attempt with no such banner yet — confirmed acceptable, no toast
+      // wanted for any payment.failed case.
     });
 
     rzp.open();
