@@ -99,7 +99,10 @@ export async function payForSubscriptionPlan(
       settled = true;
       const error = (response as { error?: { description?: string; reason?: string } })?.error;
       markCheckoutFailed(order.order_id, error?.description || error?.reason, true).catch(() => {});
-      onError(error?.description || "Payment failed. Please try again.");
+      // No onError/toast here — Checkout.js already shows its own failure screen
+      // inside the modal, and the persistent "Payment failed" banner (grace
+      // period) takes over once the user closes it. A toast underneath the
+      // modal surfacing Razorpay's raw gateway description was redundant noise.
     });
 
     rzp.open();
