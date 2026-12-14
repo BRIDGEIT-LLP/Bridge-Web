@@ -217,7 +217,20 @@ export function SubscriptionPlansScreen() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <div className="mb-8">
-        <p className="text-sm font-medium text-primary">Membership</p>
+        {currentSubscription ? (
+          <button
+            type="button"
+            onClick={() => {
+              setShowPicker(false);
+              setLockedToYearly(false);
+            }}
+            className="text-sm font-medium text-primary hover:underline"
+          >
+            Membership
+          </button>
+        ) : (
+          <p className="text-sm font-medium text-primary">Membership</p>
+        )}
         <h1 className="font-headline text-2xl font-bold text-on-surface">Become a member</h1>
       </div>
 
