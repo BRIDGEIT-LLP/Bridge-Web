@@ -99,10 +99,12 @@ export async function payForSubscriptionPlan(
       settled = true;
       const error = (response as { error?: { description?: string; reason?: string } })?.error;
       markCheckoutFailed(order.order_id, error?.description || error?.reason, true).catch(() => {});
-      // No onError/toast here — Checkout.js already shows its own failure screen
-      // inside the modal, and the persistent "Payment failed" banner (grace
-      // period) takes over once the user closes it. A toast underneath the
-      // modal surfacing Razorpay's raw gateway description was redundant noise.
+      // Deliberately no onError/toast here (product decision) — Checkout.js's own
+      // in-modal failure screen is the only feedback for this event, by design.
+      // Persistent state (the grace-period banner/badge, once escalation kicks in)
+      // covers the rest. This applies even to a first-time buyer or a suspended
+      // "Renew" attempt with no such banner yet — confirmed acceptable, no toast
+      // wanted for any payment.failed case.
     });
 
     rzp.open();
