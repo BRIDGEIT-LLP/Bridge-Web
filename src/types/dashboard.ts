@@ -49,12 +49,16 @@ export interface HomeDashboardData {
   };
   /** Discovery-trial status. `hasActiveSubscription` is `null` when the backend
    *  couldn't determine it (e.g. the matching lookup failed) — treat that the same
-   *  as "subscribed" for banner purposes, never as "on trial". `trialDaysRemaining`
-   *  is only populated when `hasActiveSubscription` is confirmed `false`. */
+   *  as "subscribed" for banner purposes, never as "on trial". `hasActiveSubscription
+   *  === false` alone does NOT mean "on trial" — it's also false for a user with no
+   *  subscription at all, so trial UI must check `status === "trial"` directly (see
+   *  DiscoveryTrialBanner.tsx). `trialDaysRemaining` is populated whenever `status`
+   *  is `"trial"`, null otherwise (including when the trial's end date couldn't be
+   *  parsed). */
   membership: {
     hasActiveSubscription: boolean | null;
     trialDaysRemaining: number | null;
-    /** Current subscription status (e.g. "grace" once a payment has failed twice), null if unknown. */
+    /** Current subscription status (e.g. "grace" once a payment has failed twice, "trial" on the free trial), null if unknown or no subscription exists. */
     status: string | null;
     /** Human-readable date (dd MMM yyyy) the grace period ends, only set while status is "grace". */
     gracePeriodEndsAt: string | null;
