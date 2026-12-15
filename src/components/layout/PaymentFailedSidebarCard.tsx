@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { getUserSubscription } from "@/services/subscription.service";
 import { daysBetween, daysUntil } from "@/lib/subscription-dates";
+import { onSubscriptionChanged } from "@/lib/subscription-events";
 import { isUserRole, type Role } from "@/lib/roles";
 
 /** Small persistent card pinned near the bottom of the sidebar, visible on every
@@ -17,6 +18,13 @@ export function PaymentFailedSidebarCard({ role }: { role: Role | null }) {
   const [status, setStatus] = useState<"grace" | "trial" | null>(null);
   const [trialDaysLeft, setTrialDaysLeft] = useState<number | null>(null);
   const [trialTotalDays, setTrialTotalDays] = useState<number | null>(null);
+  // Bumped by onSubscriptionChanged (e.g. right after a successful checkout) to
+  // force the effect below to refetch — otherwise this card only re-checks on a
+  // role change, so it kept showing "Become a member" after the user had just
+  // become one, until the next role switch or full remount.
+  const [refreshToken, setRefreshToken] = useState(0);
+
+  useEffect(() => onSubscriptionChanged(() => setRefreshToken((n) => n + 1)), []);
 
   useEffect(() => {
     if (!role || !isUserRole(role)) return;
@@ -48,7 +56,7 @@ export function PaymentFailedSidebarCard({ role }: { role: Role | null }) {
     return () => {
       ignore = true;
     };
-  }, [role]);
+  }, [role, refreshToken]);
 
   if (status === "grace") {
     return (

@@ -89,6 +89,11 @@ export function SubscriptionPlansScreen() {
   const [referralCode, setReferralCode] = useState("");
   const [paying, setPaying] = useState(false);
   const [confirmed, setConfirmed] = useState<VerifyCheckoutPaymentData | null>(null);
+  // Set when Razorpay reports a declined payment (payment.failed) — shown as a
+  // persistent banner instead of a toast (2026-12-14 decision). This is the
+  // only feedback a first-time buyer or a suspended "Renew" gets, since
+  // neither has a grace banner to fall back on.
+  const [paymentFailedMessage, setPaymentFailedMessage] = useState<string | null>(null);
   const [showPicker, setShowPicker] = useState(false);
   // Set when the picker was entered via "Switch to annual and save" — the user
   // already pays monthly, so the monthly option must stay locked out and the
@@ -139,11 +144,16 @@ export function SubscriptionPlansScreen() {
 
   const payForPlan = async (planId: number) => {
     setPaying(true);
+    setPaymentFailedMessage(null);
     await payForSubscriptionPlan(planId, {
       prefill: method === "upi" && upiId ? { vpa: upiId } : {},
       referralCode: referralCode.trim() || undefined,
-      onSuccess: (data) => setConfirmed(data),
+      onSuccess: (data) => {
+        setPaymentFailedMessage(null);
+        setConfirmed(data);
+      },
       onError: (message) => toast.error(message),
+      onPaymentFailed: (message) => setPaymentFailedMessage(message),
       onSettled: () => setPaying(false),
     });
   };
@@ -210,6 +220,7 @@ export function SubscriptionPlansScreen() {
         onConfirmSwitchToAnnual={() => {
           if (yearlyPlan) payForPlan(yearlyPlan.id);
         }}
+        paymentFailedMessage={paymentFailedMessage}
       />
     );
   }
@@ -234,6 +245,15 @@ export function SubscriptionPlansScreen() {
         )}
         <h1 className="font-headline text-2xl font-bold text-on-surface">Become a member</h1>
       </div>
+
+      {paymentFailedMessage && (
+        <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <Icon name="error" size={18} className="mt-0.5 shrink-0" />
+          <span>
+            <span className="font-semibold">Payment failed.</span> {paymentFailedMessage}
+          </span>
+        </div>
+      )}
 
       {currentSubscription && (
         <div className="mb-6 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
