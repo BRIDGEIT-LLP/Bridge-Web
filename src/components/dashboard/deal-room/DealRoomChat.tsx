@@ -85,6 +85,14 @@ interface DealRoomChatProps {
   /** Re-opens checkout for the current plan — wired to the banner/composer's "Update
    *  payment" (grace) or "Renew" (suspended) button. */
   onUpdatePayment?: () => void;
+  /**
+   * Set right after Razorpay reports a declined payment from this page's
+   * "Update payment"/"Renew" button. No toast (2026-12-14 decision) — this is
+   * the only feedback for a suspended "Renew" attempt, whose own banner above
+   * says nothing about a failed retry. Suppressed for grace, whose banner
+   * already explicitly describes a failed payment.
+   */
+  paymentFailedMessage?: string | null;
 }
 
 
@@ -138,6 +146,7 @@ export function DealRoomChat({
   onSaveTermSheet,
   membershipRestriction = null,
   onUpdatePayment,
+  paymentFailedMessage = null,
 }: DealRoomChatProps) {
   const { role } = useAuth();
   const { counterparty: cp } = room;
@@ -337,6 +346,15 @@ export function DealRoomChat({
               {membershipRestriction.status === "grace" ? "Update payment" : "Renew"}
             </button>
           )}
+        </div>
+      )}
+
+      {paymentFailedMessage && membershipRestriction?.status !== "grace" && (
+        <div className="flex shrink-0 items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <Icon name="error" size={18} className="mt-0.5 shrink-0" />
+          <span>
+            <span className="font-semibold">Payment failed.</span> {paymentFailedMessage}
+          </span>
         </div>
       )}
 
