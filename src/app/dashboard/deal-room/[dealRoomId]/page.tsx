@@ -62,6 +62,7 @@ export default function DealRoomChatPage({ params }: { params: Promise<{ dealRoo
     planId: number;
   } | null>(null);
   const [updatingPayment, setUpdatingPayment] = useState(false);
+  const [paymentFailedMessage, setPaymentFailedMessage] = useState<string | null>(null);
 
   const loadMembershipStatus = useCallback(() => {
     getUserSubscription()
@@ -91,12 +92,15 @@ export default function DealRoomChatPage({ params }: { params: Promise<{ dealRoo
   const handleUpdatePayment = () => {
     if (!membershipRestriction || updatingPayment) return;
     setUpdatingPayment(true);
+    setPaymentFailedMessage(null);
     payForSubscriptionPlan(membershipRestriction.planId, {
       onSuccess: () => {
+        setPaymentFailedMessage(null);
         toast.success("Payment received — your membership is active again.");
         loadMembershipStatus();
       },
       onError: (message) => toast.error(message),
+      onPaymentFailed: (message) => setPaymentFailedMessage(message),
       onSettled: () => setUpdatingPayment(false),
     });
   };
@@ -425,6 +429,7 @@ export default function DealRoomChatPage({ params }: { params: Promise<{ dealRoo
       onSaveTermSheet={onSaveTermSheet}
       membershipRestriction={membershipRestriction}
       onUpdatePayment={handleUpdatePayment}
+      paymentFailedMessage={paymentFailedMessage}
     />
   );
 }

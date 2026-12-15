@@ -8,17 +8,20 @@ import type { HomeDashboardData } from "@/types/dashboard";
  *  (i.e. hasn't opted into a paid membership yet) — mirrors the prototype's
  *  "You're on the Discovery trial, N days left..." messaging. */
 export function DiscoveryTrialBanner({ membership }: { membership: HomeDashboardData["membership"] }) {
-  // `false` is the only value that means "confirmed on the free trial" — `true` and
-  // `null` (status unknown) must both suppress the banner, so a lookup failure never
-  // tells a paying member they're on trial. A `grace`/`suspended` subscription also
-  // reads as `hasActiveSubscription: false` (neither status counts as "active premium"
-  // for the matching lookup) but is a lapsed/failed payment, not a trial — PaymentFailedBanner
-  // (grace) or the Membership screen (suspended) already cover those, so this must not.
-  if (membership.hasActiveSubscription !== false || membership.status === "grace" || membership.status === "suspended") {
+  // Checked directly on `status`, not inferred from `hasActiveSubscription === false`:
+  // that flag is also `false` for a user with NO subscription at all (never trialed,
+  // never paid) — it only means "not an active paying member", not "is on trial". Using
+  // it here wrongly showed this banner (with a stale/garbage day count) for a user with
+  // no subscription row at all. `status === "trial"` is unambiguous: grace, suspended,
+  // active, and no-subscription (`status: null`) are all excluded on their own.
+  // A null trialDaysRemaining here means the backend couldn't parse the trial's
+  // end_date — showing "0 days left" in that case would look identical to a
+  // trial expiring today, which is misleading. No banner is safer than a wrong one.
+  if (membership.status !== "trial" || membership.trialDaysRemaining === null) {
     return null;
   }
 
-  const daysLeft = membership.trialDaysRemaining ?? 0;
+  const daysLeft = membership.trialDaysRemaining;
   const daysLabel = daysLeft === 1 ? "1 day left" : `${daysLeft} days left`;
 
   return (

@@ -1,4 +1,5 @@
 import { createCheckoutOrder, verifyCheckoutPayment, markCheckoutFailed } from "@/services/subscription.service";
+import { emitSubscriptionChanged } from "@/lib/subscription-events";
 import type { VerifyCheckoutPaymentData } from "@/types/api.types";
 
 /**
@@ -9,10 +10,19 @@ import type { VerifyCheckoutPaymentData } from "@/types/api.types";
  */
 export async function payForSubscriptionPlan(
   planId: number,
-  { onSuccess, onError, onSettled, prefill, referralCode }: {
+  { onSuccess, onError, onSettled, onPaymentFailed, prefill, referralCode }: {
     onSuccess: (data: VerifyCheckoutPaymentData) => void;
     onError: (message: string) => void;
     onSettled?: () => void;
+    /**
+     * Razorpay's own in-modal decline (`payment.failed`) — kept separate from
+     * `onError` deliberately: a toast was explicitly ruled out for this case
+     * (2026-12-14 decision), but the caller still needs *some* persistent,
+     * non-toast way to tell the user a payment didn't go through (banner,
+     * inline text, etc.), since for a first-time buyer or a suspended "Renew"
+     * there's no grace banner yet to fall back on.
+     */
+    onPaymentFailed?: (message: string) => void;
     prefill?: Record<string, unknown>;
     referralCode?: string;
   }
@@ -66,6 +76,11 @@ export async function payForSubscriptionPlan(
             razorpay_signature: response.razorpay_signature,
           });
           if (verifyResult.success && verifyResult.data) {
+            // Tells anything else reading subscription state (the sidebar's
+            // trial/grace card in particular) to refetch now — it otherwise
+            // only re-fetches on a role change or remount, so it would keep
+            // showing the pre-payment state until one of those happens.
+            emitSubscriptionChanged();
             onSuccess(verifyResult.data);
           } else {
             onError(verifyResult.message ?? "Payment verification failed. Please contact support.");
@@ -98,13 +113,14 @@ export async function payForSubscriptionPlan(
     rzp.on("payment.failed", (response: unknown) => {
       settled = true;
       const error = (response as { error?: { description?: string; reason?: string } })?.error;
-      markCheckoutFailed(order.order_id, error?.description || error?.reason, true).catch(() => {});
-      // Deliberately no onError/toast here (product decision) — Checkout.js's own
-      // in-modal failure screen is the only feedback for this event, by design.
-      // Persistent state (the grace-period banner/badge, once escalation kicks in)
-      // covers the rest. This applies even to a first-time buyer or a suspended
-      // "Renew" attempt with no such banner yet — confirmed acceptable, no toast
-      // wanted for any payment.failed case.
+      const message = error?.description || error?.reason || "Payment failed. Please try again.";
+      markCheckoutFailed(order.order_id, message, true).catch(() => {});
+      // No toast here (2026-12-14 decision) — but the caller still gets told,
+      // so it can show a persistent in-page banner instead. Without this, a
+      // first-time buyer or a suspended "Renew" attempt (neither has a grace
+      // banner to fall back on) saw literally no acknowledgement once the
+      // modal closed.
+      onPaymentFailed?.(message);
     });
 
     rzp.open();

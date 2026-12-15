@@ -35,6 +35,13 @@ interface MembershipScreenProps {
   yearlySavings: number | null;
   /** Confirmed "Switch to annual" — pays for the yearly plan directly (skips the full picker, the plan/price is already known). */
   onConfirmSwitchToAnnual: () => void;
+  /**
+   * Set right after Razorpay reports a declined payment from this screen's
+   * "Update payment"/"Renew"/"Change payment" button. No toast (2026-12-14
+   * decision) — this banner is the only feedback for a suspended "Renew"
+   * attempt, which has no grace banner to fall back on.
+   */
+  paymentFailedMessage?: string | null;
 }
 
 const STATUS_BADGES: Record<UserSubscriptionData["status"], { label: string; className: string; icon: string }> = {
@@ -71,6 +78,7 @@ export function MembershipScreen({
   yearlyPlan,
   yearlySavings,
   onConfirmSwitchToAnnual,
+  paymentFailedMessage,
 }: MembershipScreenProps) {
   const [invoices, setInvoices] = useState<SubscriptionInvoice[]>([]);
   const [loadingInvoices, setLoadingInvoices] = useState(true);
@@ -80,6 +88,13 @@ export function MembershipScreen({
   const [showSwitchAnnualModal, setShowSwitchAnnualModal] = useState(false);
   const [usage, setUsage] = useState<ConnectionUsage | null>(null);
   const [openInvoiceId, setOpenInvoiceId] = useState<number | null>(null);
+
+  // Suppressed only in grace — that banner/badge already explicitly describes
+  // a failed payment, so this would be redundant. Suspended is NOT excluded:
+  // its own banner ("membership has ended") says nothing about a failed
+  // "Renew" attempt, so a suspended user retrying and failing again would
+  // otherwise get no feedback at all, same gap as a first-time buyer.
+  const showFailedBadge = Boolean(paymentFailedMessage) && subscription.status !== "grace";
 
   // FRD §3.9 "Expiring Soon": a distinct warning once 3 or fewer days remain
   // on a trial, or 7 or fewer days remain on a paid (non-cancelling)
@@ -159,6 +174,16 @@ export function MembershipScreen({
       <div className="mb-8">
         <h1 className="font-headline text-2xl font-bold text-on-surface">Membership</h1>
       </div>
+
+      {/* Suppressed only in grace — see showFailedBadge above. */}
+      {showFailedBadge && (
+        <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <Icon name="error" size={18} className="mt-0.5 shrink-0" />
+          <span>
+            <span className="font-semibold">Payment failed.</span> {paymentFailedMessage}
+          </span>
+        </div>
+      )}
 
       {subscription.status === "grace" && (
         <div className="mb-6 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between">
@@ -273,11 +298,18 @@ export function MembershipScreen({
           <Card padding="md">
             <div className="flex items-center justify-between">
               <div>
+                {/* A non-grace failure (first-time purchase, or a suspended "Renew")
+                    borrows grace's "Payment failed" badge look rather than a status
+                    badge that doesn't reflect what just happened — the heading below
+                    still reflects the real status (Discovery trial/Founding member),
+                    since nothing about the subscription itself changed. */}
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${STATUS_BADGES[subscription.status].className}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                    showFailedBadge ? STATUS_BADGES.grace.className : STATUS_BADGES[subscription.status].className
+                  }`}
                 >
-                  <Icon name={STATUS_BADGES[subscription.status].icon} size={14} filled />{" "}
-                  {STATUS_BADGES[subscription.status].label}
+                  <Icon name={showFailedBadge ? STATUS_BADGES.grace.icon : STATUS_BADGES[subscription.status].icon} size={14} filled />{" "}
+                  {showFailedBadge ? STATUS_BADGES.grace.label : STATUS_BADGES[subscription.status].label}
                 </span>
                 <h2 className="mt-3 font-headline text-lg font-bold text-on-surface">
                   {subscription.status === "trial" ? "Discovery trial" : `Founding member — ${subscription.plan_name}`}
