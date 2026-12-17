@@ -135,7 +135,7 @@ export default function ReviewPage() {
     "mobile_number", "country_code", "company_email", "primary_sector", "organization_name", "intent_note",
     "startup_intent", "investor_intent", "b2b_intent", "incorporation_certificate", "pitch_deck_certificate",
     // LinkedIn / website are shown under "About you".
-    "linkedin_profile_url", "company_website_url",
+    "linkedin_profile_url", "company_linkedin_url", "company_website_url", "business_description",
   ]);
   const hasLocalRole = Object.keys(roleValues).length > 0;
   const roleRows: Row[] = hasLocalRole
@@ -146,7 +146,7 @@ export default function ReviewPage() {
           () => undefined
         )?.rows ?? []
       )
-        .filter((r) => !/intent/i.test(r.label) && !/^(website|linkedin)$/i.test(r.label))
+        .filter((r) => !/intent/i.test(r.label) && !/^(website|linkedin|business description)$/i.test(r.label))
         .map((r) => [r.label, r.value] as Row)
     : (profileFields ?? [])
         .filter((f) => !COMMON_COLUMNS.has(f.columnName))
@@ -213,7 +213,9 @@ export default function ReviewPage() {
         ["Based in", based || (country ? labelOf(COUNTRIES, country) : "")],
         ["Sectors", sectors.map((v) => labelOf(PRIMARY_SECTORS, v)).join(", ")],
         ["Bio", fieldText("short_bio") || show(data.bio)],
+        ["Business description", fieldText("business_description") || show(data.businessDescription)],
         ["LinkedIn", fieldText("linkedin_profile_url") || show(roleValues.linkedinUrl)],
+        ["Company LinkedIn", fieldText("company_linkedin_url") || show(data.companyLinkedinUrl)],
         ["Website", fieldText("company_website_url") || show(roleValues.websiteUrl)],
       ],
     },

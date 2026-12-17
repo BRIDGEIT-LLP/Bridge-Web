@@ -103,7 +103,6 @@ export const PROFILE_SECTIONS: { title: string; columns: string[] }[] = [
       "team_size_max",
       "funding_ask_amt_min",
       "use_of_funds",
-      "business_description",
       "startup_intent",
       "founders",
       "incorporation_certificate",
@@ -150,7 +149,7 @@ export const PROFILE_SECTIONS: { title: string; columns: string[] }[] = [
   },
   {
     title: "About",
-    columns: ["short_bio", "address", "intro_video"],
+    columns: ["short_bio", "business_description", "address", "intro_video"],
   },
 ];
 

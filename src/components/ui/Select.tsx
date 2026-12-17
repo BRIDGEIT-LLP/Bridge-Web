@@ -26,6 +26,10 @@ interface BaseProps {
   className?: string;
   panelClassName?: string;
   displayValueOnly?: boolean;
+  /** Called each time the panel is opened (e.g. to load the options). */
+  onOpen?: () => void;
+  /** Shown in the panel when there are no options to list. */
+  emptyText?: string;
 }
 
 interface SingleProps extends BaseProps {
@@ -64,7 +68,10 @@ export function Select(props: SelectProps) {
   };
   const toggle = () => {
     if (open) close();
-    else setOpen(true);
+    else {
+      setOpen(true);
+      props.onOpen?.();
+    }
   };
 
   useEffect(() => {
@@ -187,7 +194,7 @@ export function Select(props: SelectProps) {
             )}
             <div className="overflow-auto p-1">
               {filteredOptions.length === 0 ? (
-                <div className="px-3 py-2 text-sm text-on-surface-variant">No results</div>
+                <div className="px-3 py-2 text-sm text-on-surface-variant">{props.emptyText ?? "No results"}</div>
               ) : (
                 filteredOptions.map((o) => {
                   const isSelected = selectedValues.includes(o.value);

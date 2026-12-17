@@ -206,6 +206,8 @@ export interface CompleteProfileForm {
   firstName: string;
   lastName: string;
   bio: string;
+  businessDescription: string;
+  companyLinkedinUrl: string;
   country: string;
   continent: string;
   /** NEW UI ONLY — no backend column yet: kept in onboarding data, not sent to build-profile. */
