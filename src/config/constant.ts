@@ -228,6 +228,7 @@ export const API_ENDPOINTS = {
   // Save/update the current user's profile fields (PUT). Also the save behind the
   // switch-role form — the target role's fields are ordinary `user` columns.
   SAVE_PROFILE: `${USERS}/profile`,
+  INDUSTRY_VERTICALS: `${USERS}/industry-verticals`,
 
   // ----- Navbar search -----
   // Typeahead user search (GET ?q=<query>).

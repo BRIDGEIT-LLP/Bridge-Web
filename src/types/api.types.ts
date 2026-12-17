@@ -418,6 +418,7 @@ export interface UserProfilePayload {
   company_email?: string;
   linkedin_profile_url?: string;
   company_website_url?: string;
+  company_linkedin_url?: string;
   primary_sector?: string[];
   // startup
   startup_industry_sector?: string[];

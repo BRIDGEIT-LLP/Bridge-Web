@@ -19,7 +19,7 @@ import { useOnboarding, type OnboardingData } from "@/components/onboarding/Onbo
 import { COUNTRIES, CONTINENTS, continentForCountry, DIAL_CODES } from "@/lib/countries";
 import { phoneErrorForDialCode, nationalDigits } from "@/lib/validation";
 import { PRIMARY_SECTORS } from "@/lib/b2b-profile-options";
-import { URL_REGEX } from "@/lib/startup-profile-options";
+import { URL_REGEX, BUSINESS_DESCRIPTION_MAX_WORDS } from "@/lib/startup-profile-options";
 import { weightedCompleteness } from "@/lib/profile-completeness";
 import {
   StartupProfileFields,
@@ -28,6 +28,8 @@ import {
   type StartupValues,
   type Founder,
   type CompleteProfileForm,
+  wordCount,
+  limitWords,
 } from "@/components/onboarding/StartupProfileFields";
 import {
   InvestorProfileFields,
@@ -209,6 +211,8 @@ function toUserProfilePayload(values: CompleteProfileForm, role: string): UserPr
     // Optional — omitted entirely when no video was added.
     intro_video: values.introVideo || undefined,
     short_bio: values.bio,
+    business_description: values.businessDescription || undefined,
+    company_linkedin_url: values.companyLinkedinUrl || undefined,
     // Country/continent live in the optional "more about you" block. The new UI is India-only (state + city),
     // so a blank country defaults to India instead of blocking the user.
     country: values.country || DEFAULT_COUNTRY,
@@ -244,7 +248,6 @@ function toUserProfilePayload(values: CompleteProfileForm, role: string): UserPr
       co_founders: s.coFounders?.trim() || undefined,
       incorporation_certificate: s.incorporationCert,
       pitch_deck_certificate: s.pitchDeck,
-      business_description: s.businessDescription,
       startup_intent: s.intent,
       // Always send the key so User.update writes the jsonb column (even as []).
       founders: normalizeFounders(s.founders),
@@ -370,6 +373,8 @@ function buildProfilePrefillPatch(fields: ProfileField[], role: string): Profile
   if (has("first_name")) patch.firstName = str("first_name");
   if (has("last_name")) patch.lastName = str("last_name");
   if (has("short_bio")) patch.bio = str("short_bio");
+  if (has("business_description")) patch.businessDescription = str("business_description");
+  if (has("company_linkedin_url")) patch.companyLinkedinUrl = str("company_linkedin_url");
   if (has("country")) patch.country = str("country");
   if (has("continent")) patch.continent = str("continent");
   if (has("state")) patch.state = str("state");
@@ -413,7 +418,6 @@ function buildProfilePrefillPatch(fields: ProfileField[], role: string): Profile
     }
     if (has("incorporation_certificate")) startup.incorporationCert = str("incorporation_certificate");
     if (has("pitch_deck_certificate")) startup.pitchDeck = str("pitch_deck_certificate");
-    if (has("business_description")) startup.businessDescription = str("business_description");
     if (has("startup_intent")) startup.intent = str("startup_intent");
     // jsonb column — array of {name, url}, sometimes a JSON string.
     const founders = parseFounders(byColumn.get("founders"));
@@ -487,6 +491,8 @@ function buildFormDefaults(data: OnboardingData): CompleteProfileForm {
     firstName: (data.firstName as string) ?? "",
     lastName: (data.lastName as string) ?? "",
     bio: (data.bio as string) ?? "",
+    businessDescription: (data.businessDescription as string) ?? "",
+    companyLinkedinUrl: (data.companyLinkedinUrl as string) ?? "",
     country: (data.country as string) ?? "",
     continent: (data.continent as string) ?? "",
     state: (data.state as string) ?? "",
@@ -578,9 +584,9 @@ export default function CompleteProfilePage() {
     getValues,
     reset,
     trigger,
-    formState: { errors, isSubmitting, isValid },
+    formState: { errors, isSubmitting },
   } = useForm<CompleteProfileForm>({
-    // onChange so `isValid` is live and Continue stays greyed out until the required fields are filled.
+    // onChange so errors update as the user types. An invalid submit is explained by `onInvalid`.
     mode: "onChange",
     // Captured once at mount — see buildFormDefaults' doc comment for why the prefill
     // effect below re-derives this instead of trusting it stays in sync with `data`.
@@ -608,6 +614,8 @@ export default function CompleteProfilePage() {
       firstName: v.firstName,
       lastName: v.lastName,
       bio: v.bio,
+      businessDescription: v.businessDescription,
+      companyLinkedinUrl: v.companyLinkedinUrl,
       country: v.country,
       continent: v.continent,
       state: v.state,
@@ -636,6 +644,8 @@ export default function CompleteProfilePage() {
   const roleTabLabel = role === "startup" ? "Your raise" : role === "investor" ? "How you invest" : "Your business";
   const bio = useWatch({ control, name: "bio" });
   const bioChars = (bio ?? "").length;
+  const descriptionWords = wordCount(useWatch({ control, name: "businessDescription" }) ?? "");
+  const descriptionReg = register("businessDescription");
   // The saved picture's storage key (from GET /users/profile). `photo` above is only
   // set for a file picked in THIS session, so this is what shows an already-stored
   // photo when the page is reopened.
@@ -718,7 +728,7 @@ export default function CompleteProfilePage() {
     const first = firstError(formErrors);
     if (!first) return;
     // Reveal the tab that holds the offending field before focusing it.
-    setTab(/^(startup|investor|b2b)\./.test(first.path) ? "role" : "about");
+    setTab(/^(startup|investor|b2b)\.(?!linkedinUrl|websiteUrl)/.test(first.path) ? "role" : "about");
     toast.error(first.message);
     // The previous-UI fields live in a collapsible block; let React open it before focusing.
     setTimeout(() => {
@@ -746,6 +756,8 @@ export default function CompleteProfilePage() {
       firstName: values.firstName,
       lastName: values.lastName,
       bio: values.bio,
+      businessDescription: values.businessDescription,
+      companyLinkedinUrl: values.companyLinkedinUrl,
       country: values.country,
       continent: values.continent,
       state: values.state,
@@ -919,76 +931,10 @@ export default function CompleteProfilePage() {
             )}
           />
 
-          {/* Short Bio */}
-          <div className="flex flex-col gap-1">
-            <Textarea
-              id="bio"
-              label="Short bio"
-              required
-              placeholder="What you do and who you serve"
-              rows={3}
-              error={errors.bio?.message}
-              maxLength={BIO_MAX_CHARS}
-              {...register("bio", {
-                required: "Add short bio",
-                maxLength: { value: BIO_MAX_CHARS, message: `Keep your bio under ${BIO_MAX_CHARS} characters.` },
-              })}
-            />
-            <span className={`px-1 text-xs font-medium ${bioChars > BIO_MAX_CHARS ? "text-error" : "text-on-surface-variant"}`}>
-              {bioChars} of {BIO_MAX_CHARS} characters
-            </span>
-          </div>
-
-          {/* LinkedIn + website sit here in the new UI for every role (same <role>.linkedinUrl / websiteUrl fields). */}
-          {roleKey && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Input
-                variant="ux"
-                id="profileLinkedin"
-                type="url"
-                label="LinkedIn profile (recommended)"
-                placeholder="https://linkedin.com/in/…"
-                error={errors[roleKey]?.linkedinUrl?.message}
-                {...register(`${roleKey}.linkedinUrl`, {
-                  validate: (v) => !v || /linkedin\.com\//i.test(v) || "Enter a valid LinkedIn URL.",
-                })}
-              />
-              <Input
-                variant="ux"
-                id="profileWebsite"
-                type="url"
-                label="Company website (recommended)"
-                placeholder="https://"
-                error={errors[roleKey]?.websiteUrl?.message}
-                {...register(`${roleKey}.websiteUrl`, {
-                  validate: (v) => !v || URL_REGEX.test(v) || "Enter a valid URL.",
-                })}
-              />
-            </div>
-          )}
-
-          {/* HIDDEN FOR NOW: "More about you" collapsible pane (previous UI: photo, intro video, locked account
-              panel, first/last name, country, continent). It opens itself when one of them has an error.
-              To show it again, delete this comment's opening and closing markers (the "HIDDEN FOR NOW" line
-              and the "END HIDDEN" line). Inner comments below were converted to plain text so this comment can nest them.
-          <details
-            open={
-              aboutLegacyOpen ||
-              !!(errors.firstName || errors.lastName || errors.country || errors.contact || errors.countryCode)
-            }
-            onToggle={(ev) => setAboutLegacyOpen((ev.currentTarget as HTMLDetailsElement).open)}
-            className="rounded-xl border border-outline-variant/30 bg-surface-container-low p-4"
-          >
-            <summary className="cursor-pointer text-sm font-semibold text-on-surface">
-              More about you (from the previous form, not in the new design)
-            </summary>
-            <div className="mt-4 flex flex-col gap-6">
-
-          NOT IN NEW UI: profile photo (present in the previous UI, kept)
-          Profile picture
+          {/* Profile picture */}
           <div className="flex flex-col gap-3">
             <span className="px-1 text-xs font-bold tracking-wide text-on-surface-variant">
-              Profile Photo
+              Profile photo (optional)
             </span>
             <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-6">
               <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-outline-variant/30 bg-surface-container-low">
@@ -1055,13 +1001,105 @@ export default function CompleteProfilePage() {
                       )}
                     </div>
                     <p className="px-1 text-center text-xs text-on-surface-variant sm:text-left">
-                      JPG, GIF or PNG. Max size of 5MB
+                      PNG or JPEG. Max size of 5MB
                     </p>
                   </div>
                 )}
               />
             </div>
           </div>
+
+          {/* Short Bio */}
+          <div className="flex flex-col gap-1">
+            <Textarea
+              id="bio"
+              label="Short bio"
+              required
+              placeholder="What you do and who you serve"
+              rows={3}
+              error={errors.bio?.message}
+              maxLength={BIO_MAX_CHARS}
+              {...register("bio", {
+                required: "Add short bio",
+                maxLength: { value: BIO_MAX_CHARS, message: `Keep your bio under ${BIO_MAX_CHARS} characters.` },
+              })}
+            />
+            <span className={`px-1 text-xs font-medium ${bioChars > BIO_MAX_CHARS ? "text-error" : "text-on-surface-variant"}`}>
+              {bioChars} of {BIO_MAX_CHARS} characters
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <Textarea
+              id="businessDescription"
+              label="Business description"
+              optional
+              rows={5}
+              placeholder="Describe your business, product and traction…"
+              error={errors.businessDescription?.message}
+              {...descriptionReg}
+              onChange={limitWords(BUSINESS_DESCRIPTION_MAX_WORDS, descriptionReg.onChange)}
+            />
+            <span className="px-1 text-xs font-medium text-on-surface-variant">
+              {descriptionWords} / {BUSINESS_DESCRIPTION_MAX_WORDS} words
+            </span>
+          </div>
+
+          {/* LinkedIn + website sit here in the new UI for every role (same <role>.linkedinUrl / websiteUrl fields). */}
+          {roleKey && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                variant="ux"
+                id="profileWebsite"
+                type="url"
+                label="Company website (recommended)"
+                placeholder="https://"
+                error={errors[roleKey]?.websiteUrl?.message}
+                {...register(`${roleKey}.websiteUrl`, {
+                  validate: (v) => !v || URL_REGEX.test(v) || "Enter a valid URL.",
+                })}
+              />
+              <Input
+                variant="ux"
+                id="profileCompanyLinkedin"
+                type="url"
+                label="LinkedIn company page URL (optional)"
+                placeholder="https://linkedin.com/company/…"
+                error={errors.companyLinkedinUrl?.message}
+                {...register("companyLinkedinUrl", {
+                  validate: (v) => !v || /linkedin\.com\/(company|showcase|school)\//i.test(v) || "Enter a LinkedIn company page URL.",
+                })}
+              />
+              <Input
+                variant="ux"
+                id="profileLinkedin"
+                type="url"
+                label="LinkedIn profile (recommended)"
+                placeholder="https://linkedin.com/in/…"
+                error={errors[roleKey]?.linkedinUrl?.message}
+                {...register(`${roleKey}.linkedinUrl`, {
+                  validate: (v) => !v || /linkedin\.com\//i.test(v) || "Enter a valid LinkedIn URL.",
+                })}
+              />
+            </div>
+          )}
+
+          {/* HIDDEN FOR NOW: "More about you" collapsible pane (previous UI: photo, intro video, locked account
+              panel, first/last name, country, continent). It opens itself when one of them has an error.
+              To show it again, delete this comment's opening and closing markers (the "HIDDEN FOR NOW" line
+              and the "END HIDDEN" line). Inner comments below were converted to plain text so this comment can nest them.
+          <details
+            open={
+              aboutLegacyOpen ||
+              !!(errors.firstName || errors.lastName || errors.country || errors.contact || errors.countryCode)
+            }
+            onToggle={(ev) => setAboutLegacyOpen((ev.currentTarget as HTMLDetailsElement).open)}
+            className="rounded-xl border border-outline-variant/30 bg-surface-container-low p-4"
+          >
+            <summary className="cursor-pointer text-sm font-semibold text-on-surface">
+              More about you (from the previous form, not in the new design)
+            </summary>
+            <div className="mt-4 flex flex-col gap-6">
 
           NOT IN NEW UI: short intro video (present in the previous UI, kept)
           Short intro video — optional
@@ -1306,7 +1344,7 @@ export default function CompleteProfilePage() {
               className="btn primary"
               type={tab === "about" ? "button" : "submit"}
               onClick={tab === "about" ? () => setTab("role") : undefined}
-              disabled={isSubmitting || (tab === "about" ? !aboutComplete : !isValid)}
+              disabled={isSubmitting || (tab === "about" && !aboutComplete)}
             >
               {isSubmitting ? <span className="spin" /> : "Continue"}
             </button>
