@@ -17,7 +17,7 @@ interface ActivityTabProps {
   refreshKey: number;
 }
 
-const ICONS: Record<DealActivityEvent["type"], string> = {
+export const ACTIVITY_ICONS: Record<DealActivityEvent["type"], string> = {
   ROOM_CREATED: "handshake",
   STAGE_REQUESTED: "flag",
   STAGE_ACCEPTED: "flag_circle",
@@ -33,7 +33,7 @@ const ICONS: Record<DealActivityEvent["type"], string> = {
 };
 
 /** One human sentence per event. `who` is "You" or the actor's first name. */
-function sentence(e: DealActivityEvent, who: string, counterpartyName: string): string {
+export function activitySentence(e: DealActivityEvent, who: string, counterpartyName: string): string {
   const stage = DEAL_STAGES[stageIndexFromValue(e.detail)] ?? e.detail;
   switch (e.type) {
     case "ROOM_CREATED":
@@ -104,13 +104,13 @@ export function ActivityTab({ dealRoomId, counterpartyName, refreshKey }: Activi
             <li key={`${e.type}-${e.at}-${i}`} className="flex gap-3">
               <div className="flex flex-col items-center">
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#EAF1FC] text-primary">
-                  <Icon name={ICONS[e.type]} size={15} />
+                  <Icon name={ACTIVITY_ICONS[e.type]} size={15} />
                 </span>
                 {i < events.length - 1 && <span aria-hidden className="my-1 w-px flex-1 bg-[#E3E8EE]" />}
               </div>
               <div className="min-w-0 flex-1 pb-5">
                 <p className="pt-1 text-[13px] text-[#1A1F2B]">
-                  {sentence(e, e.byMe ? "You" : e.actorName || firstName, firstName)}
+                  {activitySentence(e, e.byMe ? "You" : e.actorName || firstName, firstName)}
                 </p>
                 <p className="mt-0.5 text-xs text-[#5B6472]" title={formatDateTime(e.at)}>
                   {agoLabel(e.at)}
