@@ -253,3 +253,9 @@ export async function getBusinessCheck(): Promise<{ success: boolean; message?: 
   const { data } = await api.get(API_ENDPOINTS.BUSINESS_CHECK);
   return data;
 }
+
+/** Options for the industry vertical dropdown: segment names (GET /api/v1/users/industry-verticals). */
+export async function getIndustryVerticals(): Promise<string[]> {
+  const { data } = await api.get<{ data?: string[] }>(API_ENDPOINTS.INDUSTRY_VERTICALS);
+  return data?.data ?? [];
+}

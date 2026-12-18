@@ -1,4 +1,5 @@
 "use client";
+"use no memo"; // react-hook-form's register()/getValues() are mutable; React Compiler memoisation breaks them in the prod build
 
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";

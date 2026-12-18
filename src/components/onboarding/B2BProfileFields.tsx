@@ -24,6 +24,7 @@ import {
   PRODUCTS_MAX_CHARS,
   REQUIREMENTS_MAX_CHARS,
 } from "@/lib/b2b-profile-options";
+import { getIndustryVerticals } from "@/services/user.service";
 import type { CompleteProfileForm } from "@/components/onboarding/StartupProfileFields";
 
 export interface B2BValues {
@@ -87,6 +88,16 @@ interface B2BProfileFieldsProps {
  */
 export function B2BProfileFields({ control, register, setValue, errors, hideIntent = false, newUi = false }: B2BProfileFieldsProps) {
   const [legacyOpen, setLegacyOpen] = React.useState(false);
+  // Industry verticals are loaded from the server when the dropdown is first opened.
+  const [verticals, setVerticals] = React.useState<string[]>([]);
+  const [verticalsStatus, setVerticalsStatus] = React.useState("Loading…");
+  const loadVerticals = () => {
+    if (verticals.length) return;
+    setVerticalsStatus("Loading…");
+    getIndustryVerticals()
+      .then(setVerticals)
+      .catch(() => setVerticalsStatus("Could not load. Close and open again."));
+  };
   const e = errors.b2b;
 
   const businessType = useWatch({ control, name: "b2b.businessType" });
@@ -114,6 +125,23 @@ export function B2BProfileFields({ control, register, setValue, errors, hideInte
             {...register("b2b.subSector", { required: "Add sub-sector.", setValueAs: (v: string) => (v ?? "").trim() })}
           />
         </div>
+        <Controller
+          control={control}
+          name="b2b.industryVertical"
+          render={({ field }) => (
+            <Select
+              id="industryVertical"
+              label="Industry vertical"
+              optional
+              placeholder="Select a vertical"
+              options={verticals.map((v) => ({ value: v, label: v }))}
+              onOpen={loadVerticals}
+              emptyText={verticals.length ? undefined : verticalsStatus}
+              value={field.value}
+              onChange={field.onChange}
+            />
+          )}
+        />
         <Controller
           control={control}
           name="b2b.revenueBand"
