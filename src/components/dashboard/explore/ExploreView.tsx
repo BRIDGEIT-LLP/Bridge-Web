@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { AsyncState } from "@/components/ui/AsyncState";
 import { IntroductionCard } from "@/components/dashboard/explore/IntroductionCard";
-import { MatchProfileModal } from "@/components/dashboard/explore/MatchProfileModal";
+import { MatchProfileView } from "@/components/dashboard/explore/MatchProfileView";
 import { ProposalFormModal, type ProposalRecipient } from "@/components/dashboard/connections/ProposalFormModal";
 import { useSenderIdentity } from "@/components/dashboard/connections/sender-identity";
-import { matchIntent, prettyTag, ROLE_LABEL } from "@/lib/explore-format";
+import { companyInitials, matchIntent, prettyTag, ROLE_GRADIENT, ROLE_LABEL } from "@/lib/explore-format";
 import { normalizeRole } from "@/lib/roles";
-import { fetchExploreMatches, logMatchEvent } from "@/services/explore.service";
+import { fetchExploreMatches, logMatchEvent, type ExploreScope } from "@/services/explore.service";
 import type { ExploreMatch } from "@/types/api.types";
 
 /**
@@ -44,6 +44,7 @@ export function ExploreView() {
   const [state, setState] = useState(ALL);
   const [intent, setIntent] = useState(ALL);
   const [sort, setSort] = useState<SortKey>("fit");
+  const [scope, setScope] = useState<ExploreScope>("flexible");
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   // Profiles liked / flagged this visit — fills the icon and stops repeat clicks logging again.
   const [liked, setLiked] = useState<Set<string>>(new Set());
@@ -57,15 +58,16 @@ export function ExploreView() {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchExploreMatches()
-      .then(({ matches: next, limit: nextLimit }) => {
-        setMatches(next);
+    fetchExploreMatches(scope)
+      .then(({ matches: next, skippedMatches: nextSkipped, limit: nextLimit }) => {
+        // Skipped profiles come back separately; fold them in and mark them skipped.
+        setMatches([...next, ...nextSkipped]);
+        setSkipped(new Set(nextSkipped.map((m) => m.profileId)));
         setLimit(nextLimit);
-        setSkipped(new Set());
       })
       .catch(() => setError("Couldn't load introductions. Please try again."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [scope]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load() drives loading state; runs once on mount
@@ -98,6 +100,8 @@ export function ExploreView() {
       return b.compatibility - a.compatibility;
     });
   }, [matches, skipped, query, role, sector, state, intent, sort]);
+
+  const skippedMatches = useMemo(() => matches.filter((m) => skipped.has(m.profileId)), [matches, skipped]);
 
   const filtersActive = !!(query || role || sector || state || intent);
   const clearFilters = () => {
@@ -132,6 +136,15 @@ export function ExploreView() {
     logMatchEvent(m, "skipped");
   };
 
+  const handleUndoSkip = (m: ExploreMatch) => {
+    setSkipped((prev) => {
+      const next = new Set(prev);
+      next.delete(m.profileId);
+      return next;
+    });
+    logMatchEvent(m, "unskipped");
+  };
+
   const handleLike = (m: ExploreMatch) => {
     if (liked.has(m.profileId)) return;
     setLiked((prev) => new Set(prev).add(m.profileId));
@@ -146,6 +159,9 @@ export function ExploreView() {
 
   return (
     <div className="thin-scrollbar h-full overflow-y-auto bg-surface px-3 py-5 sm:px-6">
+      {profileMatch ? (
+        <MatchProfileView match={profileMatch} onBack={() => setProfileMatch(null)} onRequest={handleConnect} />
+      ) : (
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         {/* Title + allowance */}
         <header className="flex flex-wrap items-start justify-between gap-3">
@@ -155,12 +171,34 @@ export function ExploreView() {
               Ranked by fit with your profile — sector, intent, location and more.
             </p>
           </div>
-          <span
-            className="rounded-full border border-outline-variant/40 bg-surface-container-low px-3 py-1 text-xs text-on-surface-variant"
-            title={`${limit.remaining} connection requests left`}
-          >
-            {used} / {limit.total} requests used
-          </span>
+          <div className="flex items-center gap-2">
+            <span
+              className="rounded-full border border-outline-variant/40 bg-surface-container-low px-3 py-1 text-xs text-on-surface-variant"
+              title={`${limit.remaining} connection requests left`}
+            >
+              {used} / {limit.total} requests used
+            </span>
+            <div
+              role="group"
+              aria-label="Introduction scope"
+              className="flex overflow-hidden rounded-lg border border-outline-variant/50 text-xs font-semibold"
+            >
+              {(["flexible", "strict"] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={scope === s}
+                  onClick={() => setScope(s)}
+                  title={s === "strict" ? "Only your state" : "Your state and other states"}
+                  className={`px-3 py-1.5 capitalize transition-colors ${
+                    scope === s ? "bg-primary text-on-primary" : "text-on-surface hover:bg-surface-container"
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
         </header>
 
         {/* Filters */}
@@ -260,13 +298,48 @@ export function ExploreView() {
             ))}
           </div>
         </AsyncState>
+
+        {/* Skipped — kept out of the suggestions above; Undo moves a profile back */}
+        {!loading && !error && skippedMatches.length > 0 && (
+          <details className="rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-5 [&_summary::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold text-on-surface">
+              <Icon name="arrow_drop_down" size={20} />
+              Skipped ({skippedMatches.length})
+            </summary>
+            <ul className="mt-3 flex flex-col divide-y divide-outline-variant/30">
+              {skippedMatches.map((m) => (
+                <li key={m.profileId} className="flex items-center gap-3 py-3">
+                  <div
+                    className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${ROLE_GRADIENT[m.role]} text-xs font-black text-white`}
+                  >
+                    {companyInitials(fullNameOf(m))}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-on-surface">{fullNameOf(m)}</p>
+                    <p className="truncate text-xs text-on-surface-variant">{m.organization_name}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleUndoSkip(m)}
+                    className="text-xs font-semibold text-on-surface-variant hover:text-primary"
+                  >
+                    Undo
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
+      )}
 
       {proposalRecipient && (
         <ProposalFormModal
           open
           recipient={proposalRecipient}
           sender={sender}
+          requestsUsed={used}
+          requestsTotal={limit.total}
           onClose={() => setProposalRecipient(null)}
           // Refetch: the profile just requested drops out of the results and the allowance goes down.
           onSent={() => {
@@ -275,8 +348,6 @@ export function ExploreView() {
           }}
         />
       )}
-
-      <MatchProfileModal match={profileMatch} onClose={() => setProfileMatch(null)} />
     </div>
   );
 }

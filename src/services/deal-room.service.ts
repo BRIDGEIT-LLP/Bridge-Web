@@ -400,6 +400,8 @@ export interface SharedFileItem {
   downloadAllowed: boolean;
   /** Display label for who shared it, e.g. "You" or the counterparty name. */
   by: string;
+  /** Uploader's role (vault documents only), e.g. "Investor". */
+  byRole?: string;
   /** ISO timestamp. */
   at: string;
   /** Friendly created-at label, e.g. "Jul 10, 9:36 AM". */
@@ -457,6 +459,61 @@ function toSharedFile(raw: RawSharedFile): SharedFileItem {
 export async function fetchDealRoomFiles(id: string): Promise<SharedFileItem[]> {
   const { data } = await api.get<{ data?: RawSharedFile[] }>(API_ENDPOINTS.DEAL_ROOM_FILES(id));
   return (data.data ?? []).map(toSharedFile).filter((f) => f.messageId !== "");
+}
+
+/** One raw row from `GET /deal-rooms/:id/documents`. */
+interface RawVaultDocument {
+  id: string;
+  uploaded_by_user_id?: string;
+  s3_key: string;
+  file_name: string;
+  mime_type?: string | null;
+  file_size?: number | null;
+  download_allowed?: boolean | null;
+  stage?: string | null;
+  created_at?: string;
+  uploader?: { first_name?: string; last_name?: string } | null;
+  uploaderRole?: { role_name?: string } | null;
+}
+
+/** The room's document vault (newest first) — separate from files sent in the chat. GET. */
+export async function fetchDealRoomDocuments(id: string): Promise<SharedFileItem[]> {
+  const { data } = await api.get<{ data?: RawVaultDocument[] }>(API_ENDPOINTS.DEAL_ROOM_DOCUMENTS(id));
+  const me = getCurrentUserId();
+  return (data.data ?? []).map((raw) => {
+    const mine = me != null && raw.uploaded_by_user_id === me;
+    return {
+      messageId: raw.id,
+      name: raw.file_name,
+      size: raw.file_size ?? 0,
+      kind: raw.mime_type?.startsWith("image/") ? ("image" as const) : ("file" as const),
+      s3Key: raw.s3_key,
+      ...(raw.mime_type ? { mimeType: raw.mime_type } : {}),
+      downloadAllowed: raw.download_allowed === true,
+      by: mine ? "You" : fullName(raw.uploader?.first_name, raw.uploader?.last_name) || "—",
+      ...(raw.uploaderRole?.role_name ? { byRole: raw.uploaderRole.role_name } : {}),
+      at: raw.created_at ?? "",
+      atLabel: raw.created_at
+        ? new Date(raw.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+        : "",
+      ...(raw.stage ? { stage: raw.stage } : {}),
+    };
+  });
+}
+
+/** Upload a document to the room's vault. POST multipart (`document`). */
+export async function uploadDealRoomDocument(id: string, file: File, downloadAllowed = false): Promise<void> {
+  const form = new FormData();
+  form.append("document", file);
+  // Uploader's restriction for the other party: view only (false) or view + download (true).
+  form.append("download_allowed", String(downloadAllowed));
+  await api.post(API_ENDPOINTS.DEAL_ROOM_DOCUMENTS(id), form, { headers: { "Content-Type": undefined } });
+}
+
+/** Download a vault document (watermarked for PDFs/images). Rejects with the server's message when it is view only. GET. */
+export async function downloadDealRoomDocument(id: string, documentId: string): Promise<Blob> {
+  const res = await api.get(API_ENDPOINTS.DEAL_ROOM_DOCUMENT_DOWNLOAD(id, documentId), { responseType: "blob" });
+  return res.data as Blob;
 }
 
 /** Body for `POST /meetings`. */

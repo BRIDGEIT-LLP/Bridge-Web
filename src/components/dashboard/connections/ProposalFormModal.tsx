@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { Modal } from "@/components/modal/Modal";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
-import { Input } from "@/components/ui/input";
 import { Icon } from "@/components/ui/Icon";
 import { ROLE_META, type Role } from "@/lib/roles";
 import { companyInitials } from "@/lib/explore-format";
@@ -18,10 +17,8 @@ const MESSAGE_MAX = 300;
 const FORM_ID = "proposal-form";
 
 interface ProposalFormValues {
-  intent: string[];
+  intent: string;
   message: string;
-  productServiceDetails: string;
-  expectedDealSize: string;
 }
 
 /** Recipient identifiers sent to the backend, plus display identity (name/role/company)
@@ -48,14 +45,16 @@ interface ProposalFormModalProps {
   sender: SenderIdentity;
   /** Fired after a successful send (e.g. advance the deck / refresh). */
   onSent?: () => void;
+  /** Monthly request allowance — when both are given, the footer shows "used / total" and the count after this request. */
+  requestsUsed?: number;
+  requestsTotal?: number;
 }
 
 /**
- * Modal to send a structured connection request. Shows the sender's own identity
- * (name / role / company, prepopulated read-only) and collects two fields: the
- * connection intent (role-specific dropdown) and an optional ≤300-char note.
+ * "Request an introduction" dialog. Shows who the request goes to (with their fit %),
+ * a role-specific "What's it about?" dropdown and an optional ≤300-char note.
  */
-export function ProposalFormModal({ open, onClose, recipient, sender, onSent }: ProposalFormModalProps) {
+export function ProposalFormModal({ open, onClose, recipient, sender, onSent, requestsUsed, requestsTotal }: ProposalFormModalProps) {
   const {
     control,
     register,
@@ -63,14 +62,17 @@ export function ProposalFormModal({ open, onClose, recipient, sender, onSent }: 
     reset,
     formState: { errors, isSubmitting },
   } = useForm<ProposalFormValues>({
-    defaultValues: { intent: [], message: "", productServiceDetails: "", expectedDealSize: "" },
+    defaultValues: { intent: "", message: "" },
   });
 
   const message = useWatch({ control, name: "message" }) ?? "";
-  const intent = useWatch({ control, name: "intent" }) ?? [];
+  const intent = useWatch({ control, name: "intent" }) ?? "";
 
   const recipientRoleMeta = recipient.role ? ROLE_META[recipient.role] : undefined;
   const options = getIntentOptions(sender.role);
+  const firstName = recipient.name.split(" ")[0] || "them";
+  const showAllowance = requestsUsed != null && requestsTotal != null;
+  const fit = typeof recipient.matchPercentage === "number" ? Math.round(recipient.matchPercentage) : null;
 
   const close = () => {
     reset();
@@ -84,13 +86,11 @@ export function ProposalFormModal({ open, onClose, recipient, sender, onSent }: 
         recipientRoleId: recipient.roleId,
         recipientCompanyId: recipient.companyId,
         personalMessage: values.message?.trim() ?? "",
-        bussinessIntent: values.intent,
-        expectedDealSize: values.expectedDealSize?.trim() ?? "",
-        productServiceDetails: values.productServiceDetails?.trim() ?? "",
+        bussinessIntent: [values.intent],
         ...(recipient.rationale?.trim() ? { matchRationale: recipient.rationale.trim() } : {}),
-        ...(typeof recipient.matchPercentage === "number" ? { matchPercentage: Math.round(recipient.matchPercentage) } : {}),
+        ...(fit != null ? { matchPercentage: fit } : {}),
       });
-      toast.success("Connection request sent.");
+      toast.success("Introduction request sent.");
       onSent?.();
       close();
     } catch (err) {
@@ -102,60 +102,66 @@ export function ProposalFormModal({ open, onClose, recipient, sender, onSent }: 
     <Modal
       open={open}
       onClose={close}
-      title="Send Connection Request"
+      title="Request an introduction"
       maxWidthClass="max-w-lg"
       footer={
         <>
           <button
             type="button"
             onClick={close}
-            className="flex h-11 items-center justify-center whitespace-nowrap rounded-xl px-4 text-sm font-bold text-on-surface-variant transition-colors hover:bg-surface-container sm:px-5 sm:text-base"
+            className="flex h-10 items-center justify-center whitespace-nowrap rounded-lg border border-outline-variant/50 px-5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container"
           >
             Cancel
           </button>
           <button
             type="submit"
             form={FORM_ID}
-            disabled={isSubmitting || intent.length === 0}
-            className="flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-4 text-sm font-bold text-on-primary transition-colors hover:bg-primary-dim disabled:cursor-not-allowed disabled:opacity-60 sm:px-6 sm:text-base"
+            disabled={isSubmitting || !intent}
+            className="flex h-10 items-center justify-center whitespace-nowrap rounded-lg bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-dim disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Icon name="send" size={18} className="shrink-0" />
-            {isSubmitting ? "Sending…" : "Send Request"}
+            {isSubmitting ? "Sending…" : "Send request"}
           </button>
         </>
       }
     >
       <form id={FORM_ID} onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
-        {/* Recipient identity — who this request is being sent TO, read-only */}
-        <div className="flex items-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-low p-3 sm:p-4">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-secondary text-base font-black text-white sm:size-12">
+        {/* Recipient — who the request goes TO, read-only */}
+        <div className="flex items-center gap-3">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-sm font-black text-white">
             {companyInitials(recipient.name || recipient.company || "—")}
           </div>
-          <div className="min-w-0">
-            <h3 className="truncate font-headline text-base font-bold text-on-surface">
-              {recipient.name || "—"}
-            </h3>
-            <p className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-primary sm:text-sm">
-              {recipientRoleMeta && <Icon name={recipientRoleMeta.icon} size={15} className="shrink-0" />}
-              <span className="shrink-0">{recipientRoleMeta?.label ?? "—"}</span>
-              {recipient.company && (
-                <span className="truncate font-normal text-on-surface-variant">· {recipient.company}</span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="truncate text-sm font-bold text-on-surface">{recipient.name || "—"}</h3>
+              {fit != null && fit >= 80 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                  <Icon name="verified_user" size={12} />
+                  Verified
+                </span>
               )}
+            </div>
+            <p className="truncate text-xs text-on-surface-variant">
+              {[recipientRoleMeta?.label, recipient.company].filter(Boolean).join(" · ")}
             </p>
           </div>
+          {fit != null && (
+            <div className="shrink-0 text-right leading-tight">
+              <div className="text-xl font-bold text-primary">{fit}%</div>
+              <div className="text-[11px] text-on-surface-variant">fit</div>
+            </div>
+          )}
         </div>
 
-        {/* Intent — role-specific multiselect dropdown */}
+        {/* What's it about — role-specific single-select */}
         <Controller
           control={control}
           name="intent"
-          rules={{ validate: (v) => (v && v.length > 0) || "Please select at least one connection purpose." }}
+          rules={{ validate: (v) => !!v || "Please choose what this is about." }}
           render={({ field }) => (
             <Select
-              multiple
-              label="Connection Purpose / Intent"
+              label="What's it about?"
               required
-              placeholder="Select purpose(s)…"
+              placeholder="Select…"
               options={options}
               value={field.value}
               onChange={field.onChange}
@@ -164,43 +170,33 @@ export function ProposalFormModal({ open, onClose, recipient, sender, onSent }: 
           )}
         />
 
-        {/* Product / service details — required textarea */}
-        <Textarea
-          label="Product / Service Details"
-          required
-          rows={3}
-          placeholder="Describe the product or service you're proposing…"
-          error={errors.productServiceDetails?.message}
-          {...register("productServiceDetails", { required: "Please add product / service details." })}
-        />
-
-        {/* Expected deal size — required input */}
-        <Input
-          label="Expected Deal Size"
-          required
-          placeholder="e.g. ₹50L – ₹1Cr"
-          error={errors.expectedDealSize?.message}
-          {...register("expectedDealSize", { required: "Please add the expected deal size." })}
-        />
-
-        {/* Personalised message — optional, ≤300 chars */}
+        {/* Optional note, ≤300 chars */}
         <div className="flex flex-col gap-1">
           <Textarea
-            label="Personalised Message"
-            optional
+            label={`A note for ${firstName} (optional)`}
             rows={4}
             maxLength={MESSAGE_MAX}
-            placeholder="Add a short note to introduce yourself (optional)…"
+            placeholder="Why you'd like to meet, in a sentence or two"
             {...register("message", { maxLength: MESSAGE_MAX })}
           />
-          <span
-            className={`px-1 text-right text-xs font-medium ${
-              message.length >= MESSAGE_MAX ? "text-error" : "text-on-surface-variant"
-            }`}
-          >
-            {message.length}/{MESSAGE_MAX}
+          <span className={`px-1 text-xs ${message.length >= MESSAGE_MAX ? "text-error" : "text-on-surface-variant"}`}>
+            {message.length} of {MESSAGE_MAX} characters
           </span>
         </div>
+
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-on-surface-variant">
+          <span>We&apos;ll tell {firstName} why we think you should meet.</span>
+          {showAllowance && (
+            <>
+              <span className="rounded-full border border-outline-variant/50 bg-surface-container-low px-2 py-0.5 font-medium">
+                {requestsUsed} / {requestsTotal}
+              </span>
+              <span>
+                after this: {requestsUsed + 1} of {requestsTotal}
+              </span>
+            </>
+          )}
+        </p>
       </form>
     </Modal>
   );

@@ -18,6 +18,8 @@ export interface ExploreConnectionLimit {
 
 export interface ExploreMatchesResult {
   matches: ExploreMatch[];
+  /** Previously skipped profiles — kept out of `matches` by the server. */
+  skippedMatches: ExploreMatch[];
   limit: ExploreConnectionLimit;
 }
 
@@ -28,13 +30,18 @@ export interface ExploreMatchesResult {
  *  which downloaded the identical payload twice per page visit — they now share this
  *  single call (see ExploreView). The `?? 50` fallbacks apply only if the backend
  *  omits the limit fields entirely. */
-export async function fetchExploreMatches(): Promise<ExploreMatchesResult> {
+export type ExploreScope = "strict" | "flexible";
+
+/** `strict` = only your own state; `flexible` = other states as well. */
+export async function fetchExploreMatches(scope: ExploreScope = "flexible"): Promise<ExploreMatchesResult> {
   const { data } = await api.get<ExploreMatchesResponse>(
     API_ENDPOINTS.MATCHING(),
+    { params: { scope } },
   );
   const total = data.data.requestLimit ?? 50;
   return {
     matches: data.data.matches,
+    skippedMatches: data.data.skippedMatches ?? [],
     limit: { total, remaining: data.data.requestsRemaining ?? total },
   };
 }

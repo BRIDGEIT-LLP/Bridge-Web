@@ -125,7 +125,7 @@ export function IntroductionCard({
           className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary transition-transform active:scale-95"
         >
           <Icon name="person_add" size={15} className="shrink-0" />
-          Connect
+          Request introduction
         </button>
         <button
           type="button"

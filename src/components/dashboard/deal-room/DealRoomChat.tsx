@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -11,16 +11,16 @@ import { DealRoomHeaderCard } from "./DealRoomHeaderCard";
 import { DealSidePanel, type DealPanelSection } from "./DealSidePanel";
 import { CounterpartyGlance } from "./CounterpartyGlance";
 import { GoodToKnow } from "./GoodToKnow";
-import { ActivityTab } from "./ActivityTab";
+import { ActivityTab, ACTIVITY_ICONS, activitySentence } from "./ActivityTab";
 import { CLOSE_DEAL_REASONS, NEGOTIATION_STAGE, dayLabel } from "./deal-room-meta";
 import { DocumentPreviewModal } from "@/components/onboarding/DocumentPreviewModal";
 import { Modal } from "@/components/modal/Modal";
 import { Drawer } from "@/components/ui/Drawer";
 import { Loader } from "@/components/common/loader";
 import { Select } from "@/components/ui/Select";
-import { exportDealRoom, archiveDealRoom, unarchiveDealRoom } from "@/services/deal-room.service";
+import { exportDealRoom, archiveDealRoom, unarchiveDealRoom, fetchDealRoomActivity } from "@/services/deal-room.service";
 import type { ApiError } from "@/lib/axios";
-import type { DealAttachment, DealRoom, FundingOfferFormValues, PreviewableFile, TermSheetFormValues } from "./types";
+import type { DealActivityEvent, DealAttachment, DealRoom, FundingOfferFormValues, PreviewableFile, TermSheetFormValues } from "./types";
 
 interface DealRoomChatProps {
   /** The room to render, including its message thread. The parent owns the data source
@@ -95,6 +95,19 @@ interface DealRoomChatProps {
   paymentFailedMessage?: string | null;
 }
 
+
+/** Activity shown inline in the conversation as system notices (the rest — files, meetings —
+ *  already appear as messages or live in the side panel). */
+const CONVERSATION_EVENTS: ReadonlySet<DealActivityEvent["type"]> = new Set([
+  "STAGE_REQUESTED",
+  "STAGE_ACCEPTED",
+  "STAGE_REJECTED",
+  "OFFER_SENT",
+  "OFFER_COUNTERED",
+  "OFFER_ACCEPTED",
+  "OFFER_REJECTED",
+  "TERM_SHEET_UPDATED",
+]);
 
 type DealTab = "conversation" | "documents" | "offers" | "activity";
 
@@ -315,6 +328,33 @@ export function DealRoomChat({
     (room.pendingStageRequest ? 1 : 0) +
     (closed ? 1 : 0);
 
+  // Stage-change and offer activity, fetched from the same timeline as the Activity tab and
+  // refetched whenever something in the room changes. Failures are silent (chat still works).
+  const [roomEvents, setRoomEvents] = useState<DealActivityEvent[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetchDealRoomActivity(room.id)
+      .then((events) => {
+        if (!cancelled) setRoomEvents(events.filter((e) => CONVERSATION_EVENTS.has(e.type)));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [room.id, activityRefreshKey]);
+
+  // Messages and activity notices on one chronological thread (messages first on a tie).
+  const thread = useMemo(() => {
+    const items: ({ kind: "msg"; at: string; m: (typeof messages)[number] } | { kind: "event"; at: string; e: DealActivityEvent })[] = [
+      ...messages.map((m) => ({ kind: "msg" as const, at: m.at, m })),
+      ...roomEvents.map((e) => ({ kind: "event" as const, at: e.at, e })),
+    ];
+    return items
+      .map((item, index) => ({ item, index }))
+      .sort((a, b) => Date.parse(a.item.at) - Date.parse(b.item.at) || a.index - b.index)
+      .map(({ item }) => item);
+  }, [messages, roomEvents]);
+
   const pillClass =
     "rounded-full border border-[#E3E8EE] bg-white px-2.5 py-0.5 text-[11px] text-[#5B6472]";
   const createdDay = room.createdAt ? dayLabel(room.createdAt) : null;
@@ -480,17 +520,24 @@ export function DealRoomChat({
                 Introduction accepted. This room is private to you and {firstName}.
               </p>
 
-              {messages.map((m, i) => {
-                const day = dayLabel(m.at);
-                const prevDay = i > 0 ? dayLabel(messages[i - 1]!.at) : createdDay;
+              {thread.map((item, i) => {
+                const day = dayLabel(item.at);
+                const prevDay = i > 0 ? dayLabel(thread[i - 1]!.at) : createdDay;
                 return (
-                  <Fragment key={m.id}>
+                  <Fragment key={item.kind === "msg" ? `m-${item.m.id}` : `e-${item.e.type}-${item.e.at}-${i}`}>
                     {day !== prevDay && (
                       <div className="flex justify-center py-1">
                         <span className={pillClass}>{day}</span>
                       </div>
                     )}
-                    <MessageBubble message={m} onPreview={openPreview} />
+                    {item.kind === "msg" ? (
+                      <MessageBubble message={item.m} onPreview={openPreview} />
+                    ) : (
+                      <p className="flex items-center justify-center gap-1.5 py-0.5 text-center text-xs text-[#5B6472]">
+                        <Icon name={ACTIVITY_ICONS[item.e.type]} size={13} className="shrink-0" />
+                        {activitySentence(item.e, item.e.byMe ? "You" : item.e.actorName || firstName, firstName)}
+                      </p>
+                    )}
                   </Fragment>
                 );
               })}

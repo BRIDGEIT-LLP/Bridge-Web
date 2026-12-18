@@ -1037,6 +1037,8 @@ export interface ExploreMatchesResponse {
     requestLimit?: number;
     /** Requests still available today. */
     requestsRemaining?: number;
+    /** Profiles the user skipped (and not un-skipped) — excluded from `matches`. */
+    skippedMatches?: ExploreMatch[];
     /** Requests already sent within the current window. */
     requestsSentInWindow?: number;
   };
@@ -1119,8 +1121,8 @@ export interface SendConnectionRequestPayload {
   recipientCompanyId?: string;
   personalMessage: string;
   bussinessIntent: string[];
-  expectedDealSize: string;
-  productServiceDetails: string;
+  expectedDealSize?: string;
+  productServiceDetails?: string;
   /** Why the engine matched the two profiles (the Explore card's `rationale`); stored and
    *  shown to the recipient. Optional — absent when sent from a plain profile page. */
   matchRationale?: string;
@@ -1636,7 +1638,7 @@ export interface MatchingEngineAlgorithmDistribution {
  
 /** Card actions the client reports to POST /matching/events. `connection_sent` is
  *  logged by the server when the request is created. */
-export type MatchCardAction = "skipped" | "irrelevant_flag" | "interested_flag" | "profile_viewed";
+export type MatchCardAction = "skipped" | "unskipped" | "irrelevant_flag" | "interested_flag" | "profile_viewed";
 
 export interface MatchingEngineBehavioralSignal {
   /** 'skipped' | 'irrelevant_flag' | 'interested_flag' | 'profile_viewed' | 'connection_sent' | 'deal_room_opened' */

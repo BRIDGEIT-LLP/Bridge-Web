@@ -123,6 +123,8 @@ interface DealRoomSocketHandlers {
   /** Fired when either side schedules a meeting — including my own echoed back, so
    *  every open tab (mine and the counterparty's) can refresh the meetings list live. */
   onMeetingScheduled?: (meeting: ScheduledMeeting) => void;
+  /** A document landed in the room's vault (mine or the counterparty's) — refetch it. */
+  onDocumentUploaded?: () => void;
   /** Fired when either side sends/counters a funding offer — including my own, echoed back. */
   onFundingOfferCreated?: (offer: DealFundingOffer) => void;
   /** Fired once a pending funding offer is accepted/rejected. */
@@ -253,6 +255,8 @@ export function useDealRoomSocket(dealRoomId: string, handlers: DealRoomSocketHa
         ...(raw.request.status === "Accepted" ? { newStageIndex: stageIndexFromValue(raw.dealRoom.stage) } : {}),
       });
     });
+
+    socket.on("document_uploaded", () => handlersRef.current.onDocumentUploaded?.());
 
     socket.on("meeting_scheduled", (raw: Parameters<typeof toScheduledMeeting>[0]) => {
       handlersRef.current.onMeetingScheduled?.(toScheduledMeeting(raw));
