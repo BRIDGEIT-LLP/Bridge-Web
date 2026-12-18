@@ -22,6 +22,8 @@ import {
   fetchAllMeetings,
   fetchCurrentTermSheet,
   fetchDealRoomFiles,
+  fetchDealRoomDocuments,
+  uploadDealRoomDocument,
   fetchTermSheetHistory,
   scheduleMeeting,
   type SharedFileItem,
@@ -497,6 +499,40 @@ export function DealSidePanel({
       .finally(() => setFilesLoading(false));
   }, [room.id, showDocuments]);
 
+  // The document vault is its own list (deal_room_document) — never mixed with chat files.
+  const [vaultDocs, setVaultDocs] = useState<SharedFileItem[]>([]);
+  const [vaultLoading, setVaultLoading] = useState(true);
+  const [vaultError, setVaultError] = useState<string | null>(null);
+
+  const loadVault = useCallback(() => {
+    if (!showDocuments) return;
+    setVaultLoading(true);
+    setVaultError(null);
+    fetchDealRoomDocuments(room.id)
+      .then(setVaultDocs)
+      .catch((err) => {
+        setVaultDocs([]);
+        setVaultError((err as ApiError).message ?? "Couldn't load the vault documents.");
+      })
+      .finally(() => setVaultLoading(false));
+  }, [room.id, showDocuments]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state lives in loadVault()
+    loadVault();
+    // filesRefreshKey is bumped by the `document_uploaded` socket event too.
+  }, [loadVault, filesRefreshKey]);
+
+  const handleUploadVaultDocument = async (file: File, downloadAllowed: boolean) => {
+    try {
+      await uploadDealRoomDocument(room.id, file, downloadAllowed);
+      toast.success("Document added to the vault.");
+      loadVault();
+    } catch (err) {
+      toast.error((err as ApiError).message ?? "Couldn't upload the document. Please try again.");
+    }
+  };
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- state lives in loadFiles()
     loadFiles();
@@ -619,10 +655,17 @@ export function DealSidePanel({
         {/* ---- Documents: the vault + files shared in the conversation ---- */}
         {showDocuments && (
           <DocumentsTab
+            dealRoomId={room.id}
             files={allFiles}
             loading={filesLoading}
             error={filesError}
             onRetry={loadFiles}
+            vaultDocs={vaultDocs}
+            vaultLoading={vaultLoading}
+            vaultError={vaultError}
+            onVaultRetry={loadVault}
+            onUploadVaultDocument={handleUploadVaultDocument}
+            closed={closed}
             currentStage={room.stage}
             onPreview={onPreview}
           />

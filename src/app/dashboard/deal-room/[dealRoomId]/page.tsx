@@ -301,6 +301,7 @@ export default function DealRoomChatPage({ params }: { params: Promise<{ dealRoo
     onStageResponded,
     onPresenceChange,
     onMeetingScheduled,
+    onDocumentUploaded: () => setFilesRefreshKey((k) => k + 1),
     onFundingOfferCreated,
     onFundingOfferResponded,
     onFundingOfferDraftSaved,

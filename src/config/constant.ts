@@ -265,6 +265,10 @@ export const API_ENDPOINTS = {
   DEAL_ROOM_SEND_MEDIA: (id: string) => `${DEAL_ROOMS}/${id}/messages/media`,
   // List every file shared in a room (shared-files drawer). GET.
   DEAL_ROOM_FILES: (id: string) => `${DEAL_ROOMS}/${id}/messages/media`,
+  // Document vault (kept separate from chat files). GET lists, POST uploads (multipart `document`).
+  DEAL_ROOM_DOCUMENTS: (id: string) => `${DEAL_ROOMS}/${id}/documents`,
+  // Download one vault document (GET, watermarked attachment). Allowed for the uploader or when download was allowed.
+  DEAL_ROOM_DOCUMENT_DOWNLOAD: (id: string, documentId: string) => `${DEAL_ROOMS}/${id}/documents/${documentId}/download`,
   // Deferred: authenticated media download GET `.../messages/{messageId}/media`,
   //           read receipts PUT `${DEAL_ROOMS}/${id}/messages/read`.
   // The currently pending stage-update request for a room, if any (survives refresh —
