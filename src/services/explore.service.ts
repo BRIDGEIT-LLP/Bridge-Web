@@ -46,6 +46,17 @@ export async function fetchExploreMatches(scope: ExploreScope = "flexible"): Pro
   };
 }
 
+/** Mark a suggestion "Not relevant" so it is never recommended again. Rejects if it wasn't saved. */
+export async function markNotRelevant(match: ExploreMatch): Promise<void> {
+  await api.post(API_ENDPOINTS.MATCHING_LOG_EVENT, {
+    matchProfileId: match.profileId,
+    matchRoleId: match.roleId,
+    action: "irrelevant_flag",
+    compatibilityScore: match.compatibility,
+    matchSector: match.primary_sector?.[0] ?? null,
+  });
+}
+
 /** Log a card action for matching analytics. Fire-and-forget: never blocks or
  *  interrupts the user, so failures are ignored. */
 export function logMatchEvent(match: ExploreMatch, action: MatchCardAction): void {

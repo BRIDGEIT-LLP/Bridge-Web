@@ -8,7 +8,7 @@ import { relativeTime } from "@/components/dashboard/deal-room/deal-room-meta";
 import { avatarColorClass } from "./avatar-color";
 import type { ConnectionRequest } from "@/types/api.types";
 
-/** S10 "Requests for you" panel — pending incoming connection requests. Each row
+/** S10 "Requests for you" panel — the newest unanswered incoming connection request. It
  *  deep-links to the Connections screen (accept/decline/defer lives there, not
  *  inline on Home), matching the design's "View" button per row. */
 export function RequestsForYouPanel({ requests }: { requests: ConnectionRequest[] }) {
@@ -27,7 +27,7 @@ export function RequestsForYouPanel({ requests }: { requests: ConnectionRequest[
         <p className="text-sm text-on-surface-variant">No pending requests right now.</p>
       ) : (
         <ul className="flex flex-col divide-y divide-outline-variant/30">
-          {requests.map((request) => (
+          {requests.slice(0, 1).map((request) => (
             <li key={request.id} className="flex items-center gap-3 py-2.5">
               <Avatar photoKey={request.photoKey} alt={request.name} className="size-9 shrink-0 rounded-full">
                 <div

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/modal/Modal";
@@ -18,8 +19,8 @@ interface DealRoomHeaderCardProps {
   closed: boolean;
   /** True once the room is on the final pipeline stage — nothing further to request. */
   isLastStage: boolean;
-  /** Viewer and counterparty are both B2B (changes the Negotiation hint copy). */
-  isB2B: boolean;
+  /** Investor and startup room (changes the Negotiation hint copy). */
+  hasOffersTab: boolean;
   /** Ask the counterparty to move to the next stage. */
   onRequestNextStage: () => void;
   /** Accept the counterparty's pending stage-update request. */
@@ -41,7 +42,7 @@ export function DealRoomHeaderCard({
   room,
   closed,
   isLastStage,
-  isB2B,
+  hasOffersTab,
   onRequestNextStage,
   onAcceptStage,
   onRejectStage,
@@ -91,6 +92,12 @@ export function DealRoomHeaderCard({
     .filter(Boolean)
     .join(" · ");
 
+  // Same profile page the Requests screen opens.
+  const profileHref =
+    cp.userId && cp.roleId && cp.companyId
+      ? `/dashboard/profile/${cp.userId}?roleId=${cp.roleId}&companyId=${cp.companyId}`
+      : null;
+
   const dismiss = () => {
     setConfirmOpen(false);
     setRespondOpen(false);
@@ -105,7 +112,13 @@ export function DealRoomHeaderCard({
 
           <div className="min-w-0 flex-1">
             <h2 className="flex flex-wrap items-center gap-2 font-headline text-base font-bold tracking-[-0.01em] text-[#1A1F2B]">
-              <span className="truncate">{cp.name}</span>
+              {profileHref ? (
+                <Link href={profileHref} title="View profile" className="truncate hover:text-primary hover:underline">
+                  {cp.name}
+                </Link>
+              ) : (
+                <span className="truncate">{cp.name}</span>
+              )}
               {cp.isVerified && (
                 <span
                   title="KYC verified by Bridge"
@@ -181,7 +194,7 @@ export function DealRoomHeaderCard({
           })}
         </div>
 
-        <p className="mt-3 text-[13px] text-[#5B6472]">{stageHint(room.stage, isB2B)}</p>
+        <p className="mt-3 text-[13px] text-[#5B6472]">{stageHint(room.stage, hasOffersTab)}</p>
       </div>
 
       {/* One reused modal: the requester's "confirm before requesting" prompt AND the

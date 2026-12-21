@@ -160,8 +160,11 @@ function UserProfilePageContent() {
   const roleId = Number(searchParams.get("roleId"));
   const companyId = searchParams.get("companyId") ?? undefined;
   const userId = params.userId;
-  /** Opened from the Requests list — documents and video previews are not offered there. */
-  const fromRequests = searchParams.get("from") === "requests";
+  /** Opened from the Requests or Introductions list — documents and video previews are not offered there. */
+  const fromList = ["requests", "introductions"].includes(searchParams.get("from") ?? "");
+  // Sent by the Introductions list, where no connection holds the fit and reasons yet.
+  const suggestedFit = searchParams.get("fit") ? Number(searchParams.get("fit")) : undefined;
+  const suggestedReason = searchParams.get("why") || undefined;
   const canOfferConnect = !isStaffRole(viewerRole);
 
   const [profile, setProfile] = useState<ViewedUserProfile | null>(null);
@@ -235,8 +238,9 @@ function UserProfilePageContent() {
   const founderField = fields.find((f) => f.columnName === "founders");
   const founders = founderField ? parseFounders(founderField.value) : [];
 
-  const reasons = rationaleReasons(connection?.match_reason);
-  const matchPercentage = connection?.match_percentage;
+  const matchReason = connection?.match_reason ?? suggestedReason;
+  const reasons = rationaleReasons(matchReason);
+  const matchPercentage = connection?.match_percentage ?? suggestedFit;
   const checks = [...(verification?.numbers ?? []), ...(verification?.documents ?? [])];
 
   const mainAction = () => {
@@ -398,7 +402,7 @@ function UserProfilePageContent() {
                 </div>
               )}
 
-              {!fromRequests && (documents.length > 0 || hasVideo) && (
+              {!fromList && (documents.length > 0 || hasVideo) && (
                 <div className={CARD}>
                   <h2 className={SECTION_TITLE}>Documents</h2>
                   <ul className="flex flex-col gap-2 text-[13px]">
@@ -474,7 +478,16 @@ function UserProfilePageContent() {
         <ProposalFormModal
           open={proposalOpen}
           onClose={() => setProposalOpen(false)}
-          recipient={{ id: userId, roleId, companyId, name, company, role }}
+          recipient={{
+            id: userId,
+            roleId,
+            companyId,
+            name,
+            company,
+            role,
+            rationale: suggestedReason,
+            matchPercentage: suggestedFit,
+          }}
           sender={sender}
           onSent={() => {
             setProposalOpen(false);
