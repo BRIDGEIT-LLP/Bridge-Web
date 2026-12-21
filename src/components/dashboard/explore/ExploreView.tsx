@@ -1,15 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Modal } from "@/components/modal/Modal";
 import { Icon } from "@/components/ui/Icon";
 import { AsyncState } from "@/components/ui/AsyncState";
 import { IntroductionCard } from "@/components/dashboard/explore/IntroductionCard";
-import { MatchProfileView } from "@/components/dashboard/explore/MatchProfileView";
 import { ProposalFormModal, type ProposalRecipient } from "@/components/dashboard/connections/ProposalFormModal";
 import { useSenderIdentity } from "@/components/dashboard/connections/sender-identity";
 import { companyInitials, matchIntent, prettyTag, ROLE_GRADIENT, ROLE_LABEL } from "@/lib/explore-format";
 import { normalizeRole } from "@/lib/roles";
-import { fetchExploreMatches, logMatchEvent, type ExploreScope } from "@/services/explore.service";
+import { fetchExploreMatches, logMatchEvent, markNotRelevant, type ExploreScope } from "@/services/explore.service";
 import type { ExploreMatch } from "@/types/api.types";
 
 /**
@@ -33,6 +35,7 @@ const uniqueSorted = (values: (string | null | undefined)[]) =>
   [...new Set(values.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
 
 export function ExploreView() {
+  const router = useRouter();
   const [limit, setLimit] = useState({ remaining: 50, total: 50 });
   const [matches, setMatches] = useState<ExploreMatch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,12 +49,13 @@ export function ExploreView() {
   const [sort, setSort] = useState<SortKey>("fit");
   const [scope, setScope] = useState<ExploreScope>("flexible");
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
-  // Profiles liked / flagged this visit — fills the icon and stops repeat clicks logging again.
+  // Profiles liked this visit — fills the icon and stops repeat clicks logging again.
   const [liked, setLiked] = useState<Set<string>>(new Set());
-  const [flagged, setFlagged] = useState<Set<string>>(new Set());
+  // The suggestion awaiting "Not relevant" confirmation.
+  const [removeTarget, setRemoveTarget] = useState<ExploreMatch | null>(null);
+  const [removing, setRemoving] = useState(false);
 
   const [proposalRecipient, setProposalRecipient] = useState<ProposalRecipient | null>(null);
-  const [profileMatch, setProfileMatch] = useState<ExploreMatch | null>(null);
   // Only fetched once the proposal modal is actually opened.
   const { sender } = useSenderIdentity(proposalRecipient != null);
 
@@ -127,8 +131,17 @@ export function ExploreView() {
     });
 
   const handleViewProfile = (m: ExploreMatch) => {
-    setProfileMatch(m);
     logMatchEvent(m, "profile_viewed");
+    // The same profile page the Requests screen opens. Fit and reasons travel along because
+    // there is no connection yet to read them from.
+    const query = new URLSearchParams({
+      roleId: String(m.roleId),
+      companyId: m.companyId,
+      from: "introductions",
+      fit: String(m.compatibility),
+      why: m.rationale ?? "",
+    });
+    router.push(`/dashboard/profile/${m.profileId}?${query}`);
   };
 
   const handleSkip = (m: ExploreMatch) => {
@@ -151,17 +164,25 @@ export function ExploreView() {
     logMatchEvent(m, "interested_flag");
   };
 
-  const handleFlag = (m: ExploreMatch) => {
-    if (flagged.has(m.profileId)) return;
-    setFlagged((prev) => new Set(prev).add(m.profileId));
-    logMatchEvent(m, "irrelevant_flag");
+  const closeRemove = useCallback(() => setRemoveTarget(null), []);
+
+  const handleNotRelevant = async () => {
+    const target = removeTarget;
+    if (!target) return;
+    setRemoving(true);
+    try {
+      await markNotRelevant(target);
+      setMatches((prev) => prev.filter((m) => !(m.profileId === target.profileId && m.roleId === target.roleId)));
+      setRemoveTarget(null);
+    } catch {
+      toast.error("Couldn't mark this profile as not relevant. Please try again.");
+    } finally {
+      setRemoving(false);
+    }
   };
 
   return (
     <div className="thin-scrollbar h-full overflow-y-auto bg-surface px-3 py-5 sm:px-6">
-      {profileMatch ? (
-        <MatchProfileView match={profileMatch} onBack={() => setProfileMatch(null)} onRequest={handleConnect} />
-      ) : (
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         {/* Title + allowance */}
         <header className="flex flex-wrap items-start justify-between gap-3">
@@ -289,11 +310,10 @@ export function ExploreView() {
                 match={match}
                 onConnect={handleConnect}
                 liked={liked.has(match.profileId)}
-                flagged={flagged.has(match.profileId)}
                 onViewProfile={handleViewProfile}
                 onSkip={handleSkip}
                 onLike={handleLike}
-                onFlag={handleFlag}
+                onFlag={setRemoveTarget}
               />
             ))}
           </div>
@@ -331,7 +351,40 @@ export function ExploreView() {
           </details>
         )}
       </div>
-      )}
+
+      <Modal
+        open={removeTarget !== null}
+        onClose={closeRemove}
+        closeDisabled={removing}
+        title={removeTarget ? `Remove ${fullNameOf(removeTarget)}?` : ""}
+        headerBorder={false}
+        maxWidthClass="max-w-lg"
+        bodyClassName="px-4 pb-2 sm:px-5"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={closeRemove}
+              disabled={removing}
+              className="rounded-xl border border-outline-variant/50 px-4 py-2 text-sm font-semibold text-primary hover:bg-surface-container disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleNotRelevant}
+              disabled={removing}
+              className="rounded-xl bg-error px-4 py-2 text-sm font-semibold text-on-error disabled:opacity-50"
+            >
+              Not relevant
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-on-surface-variant">
+          We won&apos;t introduce you to this member again. This also tells us what to look for less often.
+        </p>
+      </Modal>
 
       {proposalRecipient && (
         <ProposalFormModal

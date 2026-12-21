@@ -133,6 +133,8 @@ export function FundingOffersPanel({
   // Newest thread first; each thread's own list stays oldest → newest.
   const threads = useMemo(() => groupByThread(offers).reverse(), [offers]);
   const hasPending = offers.some((o) => o.status === "Pending");
+  // An accepted offer settles the terms: no new offers in this room (server-enforced too).
+  const hasAccepted = offers.some((o) => o.status === "Accepted");
   const firstName = counterpartyName.split(" ")[0] || counterpartyName;
   const company = counterpartyCompany || counterpartyName;
   const nameOf = (o: DealFundingOffer) => (o.createdByUserId === me ? "you" : o.offeredByName.split(" ")[0] || firstName);
@@ -142,7 +144,9 @@ export function FundingOffersPanel({
     ? "This deal room is closed — no further action can be taken."
     : locked
       ? "Offers are locked — they can only be made during Negotiation."
-      : role === "startup"
+      : hasAccepted
+        ? "An offer has been accepted — no new offers can be made."
+        : role === "startup"
         ? "Only investors can start an offer."
         : hasPending
           ? "Resolve the pending offer first — accept, reject or counter it."
@@ -160,7 +164,7 @@ export function FundingOffersPanel({
         <button
           type="button"
           onClick={() => onMakeOffer(draft)}
-          disabled={blocker !== null}
+          disabled={loading || blocker !== null}
           title={blocker ?? undefined}
           className="inline-flex min-h-8 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#0A49B0] disabled:cursor-not-allowed disabled:bg-[#A8BFE8]"
         >
@@ -214,7 +218,7 @@ export function FundingOffersPanel({
                   <button
                     type="button"
                     onClick={() => onMakeOffer(draft)}
-                    disabled={blocker !== null}
+                    disabled={loading || blocker !== null}
                     title={blocker ?? undefined}
                     className="inline-flex min-h-8 items-center justify-center rounded-lg border border-[#CFD6DF] bg-white px-3 text-[12.5px] font-semibold text-primary transition-colors hover:border-primary hover:bg-[#EAF1FC] disabled:cursor-not-allowed disabled:opacity-60"
                   >
@@ -223,7 +227,7 @@ export function FundingOffersPanel({
                   <button
                     type="button"
                     onClick={() => onSendDraft(draft)}
-                    disabled={blocker !== null}
+                    disabled={loading || blocker !== null}
                     title={blocker ?? undefined}
                     className="inline-flex min-h-8 items-center justify-center rounded-lg bg-primary px-3 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#0A49B0] disabled:cursor-not-allowed disabled:bg-[#A8BFE8]"
                   >
