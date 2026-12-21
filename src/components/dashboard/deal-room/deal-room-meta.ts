@@ -58,18 +58,18 @@ export function nextStageValue(currentIndex: number): string | undefined {
 }
 
 /** One-line guidance under the stage bar, per stage (same index as `DEAL_STAGES`).
- *  `offersLabel` is what lives in the Offers tab for this viewer (offers vs term sheet).
+ *  `hasOffersTab` is true only for investor and startup rooms.
  *  TODO(content): placeholder copy — confirm the wording with the designer. */
-export function stageHint(stage: number, isB2B: boolean): string {
+export function stageHint(stage: number, hasOffersTab: boolean): string {
   switch (stage) {
     case 0:
       return "Get to know each other. Share context, and move on once you both want to talk terms.";
     case 1:
       return "The document vault is open. Every download is watermarked with the downloader's name, company and time.";
     case 2:
-      return isB2B
-        ? "Agree the terms. The shared term sheet lives in the Offers tab."
-        : "Agree the terms. For investments, offers and counter-offers live in the Offers tab.";
+      return hasOffersTab
+        ? "Agree the terms. For investments, offers and counter-offers live in the Offers tab."
+        : "Agree the terms. Use the conversation to work through them.";
     default:
       return "Finalise the deal. Export the conversation from the side panel for your records.";
   }

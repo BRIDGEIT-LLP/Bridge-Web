@@ -28,8 +28,8 @@ interface DealRoomChatProps {
   room: DealRoom;
   /** Where the back arrow navigates (live vs demo list route). */
   backHref: string;
-  /** Send a message: `text` and/or an attached `file`. `downloadAllowed` marks whether the
-   *  recipient may download the file (else view-only). The parent persists it (live page
+  /** Send a message: `text` and/or an attached `file`. Chat files are always sent as
+   *  downloadable; view-only restrictions exist only in the document vault. The parent persists it (live page
    *  uploads the file / emits the text; demo appends locally). */
   onSendMessage: (text: string, file?: File, downloadAllowed?: boolean) => void;
   /** Close the deal with the chosen reason; the parent flips the room to CLOSED. May be
@@ -124,8 +124,6 @@ interface PendingFile {
   kind: DealAttachment["kind"];
   url: string;
   file: File;
-  /** Sender's choice: may the recipient download this file? Default false (view-only). */
-  downloadAllowed: boolean;
 }
 
 /**
@@ -167,9 +165,9 @@ export function DealRoomChat({
   const closed = room.status === "CLOSED";
   const readOnly = closed || !!membershipRestriction;
   const firstName = cp.name.split(" ")[0] || cp.name;
-  const isB2B = role === "b2b_enterprise" && cp.role === "b2b_enterprise";
-  // Offers (funding) for startup/investor, the term sheet for B2B — both start at Negotiation.
-  const hasOffers = (role === "startup" || role === "investor" || isB2B) && room.stage >= NEGOTIATION_STAGE;
+  // The Offers tab exists only between an investor and a startup; business owners never see it.
+  const isFundingRoom = (role === "investor" && cp.role === "startup") || (role === "startup" && cp.role === "investor");
+  const hasOffers = isFundingRoom && room.stage >= NEGOTIATION_STAGE;
   // `?tab=offers` (from the Offers page) opens the room straight on its Offers tab.
   const requestedTab = useSearchParams().get("tab");
   const [tab, setTab] = useState<DealTab>(requestedTab === "offers" && hasOffers ? "offers" : "conversation");
@@ -241,8 +239,7 @@ export function DealRoomChat({
 
   const pickFile = (file: File) => {
     const kind: DealAttachment["kind"] = file.type.startsWith("image/") ? "image" : "file";
-    // Default to view-only; the sender opts into downloads via the composer toggle.
-    setPending({ name: file.name, size: file.size, kind, url: URL.createObjectURL(file), file, downloadAllowed: false });
+    setPending({ name: file.name, size: file.size, kind, url: URL.createObjectURL(file), file });
   };
 
   const send = () => {
@@ -250,7 +247,7 @@ export function DealRoomChat({
     const text = draft.trim();
     if (!text && !pending) return;
 
-    onSendMessage(text, pending?.file, pending?.downloadAllowed);
+    onSendMessage(text, pending?.file, true);
     setDraft("");
     setPending(null);
     onStopTyping?.();
@@ -444,7 +441,7 @@ export function DealRoomChat({
         room={room}
         closed={closed}
         isLastStage={isLastStage}
-        isB2B={isB2B}
+        hasOffersTab={isFundingRoom}
         onRequestNextStage={onRequestNextStage}
         onAcceptStage={onAcceptStage}
         onRejectStage={onRejectStage}
@@ -452,7 +449,7 @@ export function DealRoomChat({
 
       {/* Tabs */}
       <div role="tablist" className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#E3E8EE]">
-        {TABS.map((t) => {
+        {TABS.filter((t) => t.key !== "offers" || isFundingRoom).map((t) => {
           const active = tab === t.key;
           return (
             <button
@@ -581,7 +578,7 @@ export function DealRoomChat({
               </div>
             ) : (
               <div className="shrink-0 border-t border-[#E3E8EE] p-3 md:p-4">
-                {/* Pending attachment preview + per-file download permission */}
+                {/* Pending attachment preview */}
                 {pending && (
                   <div className="mb-2 rounded-lg border border-[#E3E8EE] bg-[#F6F8FA] px-3 py-2">
                     <div className="flex items-center gap-2">
@@ -595,33 +592,6 @@ export function DealRoomChat({
                       >
                         <Icon name="close" size={16} />
                       </button>
-                    </div>
-
-                    {/* Segmented toggle: View only (default) vs Allow download. */}
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-semibold tracking-wide text-[#5B6472] uppercase">Permission</span>
-                      <div className="inline-flex rounded-lg bg-[#E3E8EE] p-0.5">
-                        {([
-                          { key: false, label: "View only", icon: "visibility" },
-                          { key: true, label: "Allow download", icon: "download" },
-                        ] as const).map((opt) => {
-                          const active = pending.downloadAllowed === opt.key;
-                          return (
-                            <button
-                              key={opt.label}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => setPending((p) => (p ? { ...p, downloadAllowed: opt.key } : p))}
-                              className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
-                                active ? "bg-primary text-white shadow-sm" : "text-[#5B6472] hover:text-[#1A1F2B]"
-                              }`}
-                            >
-                              <Icon name={opt.icon} size={14} />
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
                     </div>
                   </div>
                 )}
@@ -697,9 +667,7 @@ export function DealRoomChat({
           ) : (
             <p className="flex items-center gap-2 rounded-[14px] border border-[#E3E8EE] bg-white px-5 py-4 text-[13px] text-[#5B6472]">
               <Icon name="lock" size={16} className="shrink-0" />
-              {room.stage < NEGOTIATION_STAGE
-                ? "Offers open once the deal reaches Negotiation."
-                : "There are no offers for this kind of deal room."}
+              Offers open once the deal reaches Negotiation.
             </p>
           )}
         </div>

@@ -20,7 +20,6 @@ import type { ExploreMatch } from "@/types/api.types";
 export function IntroductionCard({
   match,
   liked,
-  flagged,
   onConnect,
   onViewProfile,
   onSkip,
@@ -29,7 +28,6 @@ export function IntroductionCard({
 }: {
   match: ExploreMatch;
   liked: boolean;
-  flagged: boolean;
   onConnect: (match: ExploreMatch) => void;
   onViewProfile: (match: ExploreMatch) => void;
   onSkip: (match: ExploreMatch) => void;
@@ -156,12 +154,11 @@ export function IntroductionCard({
           <button
             type="button"
             onClick={() => onFlag(match)}
-            aria-label="Flag as irrelevant"
-            aria-pressed={flagged}
-            title="Flag as irrelevant"
-            className={`flex items-center rounded-lg p-2 transition-colors hover:bg-surface-container ${flagged ? "text-error" : "text-on-surface-variant"}`}
+            aria-label="Not relevant"
+            title="Not relevant"
+            className="flex items-center rounded-lg p-2 text-on-surface-variant transition-colors hover:bg-surface-container hover:text-error"
           >
-            <Icon name="flag" size={18} filled={flagged} />
+            <Icon name="flag" size={18} />
           </button>
         </div>
       </div>

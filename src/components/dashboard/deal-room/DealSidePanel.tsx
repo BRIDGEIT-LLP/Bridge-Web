@@ -68,6 +68,9 @@ function PanelCard({
   );
 }
 
+/** B2B users cannot send offers (the term sheet); the server enforces this too. */
+const B2B_TERM_SHEET_EDITS_ENABLED = false;
+
 const termSheetDefaults: TermSheetFormValues = {
   moqQuantity: "",
   moqUnit: "",
@@ -574,7 +577,9 @@ export function DealSidePanel({
   // (view-only afterwards), but offers can only be created/actioned WHILE in Negotiation —
   // once the deal moves to Closed they're locked (server-enforced too). Mirrors the
   // B2B term-sheet gating above.
-  const canShowFundingOffer = (role === "startup" || role === "investor") && room.stage >= NEGOTIATION_STAGE;
+  // Funding offers exist only between an investor and a startup (server-enforced too).
+  const isFundingRoom = (role === "investor" && cp.role === "startup") || (role === "startup" && cp.role === "investor");
+  const canShowFundingOffer = isFundingRoom && room.stage >= NEGOTIATION_STAGE;
   const canEditFundingOffer = canShowFundingOffer && room.stage === NEGOTIATION_STAGE;
 
   // B2B Term Sheet card — visible only to b2b_enterprise. Same load/refresh-key
@@ -751,7 +756,7 @@ export function DealSidePanel({
               </div>
             )}
 
-            {canEditTermSheet ? (
+            {!B2B_TERM_SHEET_EDITS_ENABLED ? null : canEditTermSheet ? (
               <button
                 type="button"
                 disabled={closed}
