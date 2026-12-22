@@ -22,14 +22,15 @@ export interface NavItem {
 const DASHBOARD: NavItem = { key: "dashboard", label: "Home", icon: "space_dashboard", route: "/dashboard" };
 // Reels temporarily hidden from all roles — uncomment to restore.
 // const REELS: NavItem = { key: "reels", label: "Reels", icon: "smart_display", route: "/dashboard/reels" };
-const AI_INSIGHTS: NavItem = { key: "ai-insights", label: "AI Insights", icon: "auto_awesome", route: "/dashboard/ai-insights" };
+// AI Insights temporarily hidden from all roles — uncomment (and the entries below) to restore.
+// const AI_INSIGHTS: NavItem = { key: "ai-insights", label: "AI Insights", icon: "auto_awesome", route: "/dashboard/ai-insights" };
 const DISCOVER: NavItem = { key: "discover", label: "Discover", icon: "explore", route: "/dashboard/discover" };
 const EXPLORE: NavItem = { key: "explore", label: "Introductions", icon: "groups", route: "/dashboard/explore" };
 const CONNECTIONS: NavItem = { key: "connections", label: "Requests", icon: "hub", route: "/dashboard/connections" };
-const DEAL_ROOM: NavItem = { key: "deal-room", label: "Deal Room", icon: "handshake", route: "/dashboard/deal-room" };
+const DEAL_ROOM: NavItem = { key: "deal-room", label: "Deal rooms", icon: "handshake", route: "/dashboard/deal-room" };
 const OFFERS: NavItem = { key: "offers", label: "Offers", icon: "request_quote", route: "/dashboard/offers" };
 const SUBSCRIPTION: NavItem = { key: "subscription", label: "Membership", icon: "card_membership", route: "/dashboard/subscription" };
-const PROFILE: NavItem = { key: "profile", label: "Profile", icon: "account_circle", route: "/dashboard/profile" };
+const PROFILE: NavItem = { key: "profile", label: "My profile", icon: "account_circle", route: "/dashboard/profile" };
 
 // Shared staff (admin / super_admin) menu — declared once, reused for both roles.
 const ADMIN_OPT: NavItem[] = [
@@ -60,9 +61,9 @@ const SUPER_ADMIN_OPT: NavItem[] = [
 
 /**
  * Support entry pinned at the bottom of the sidebar for ALL roles.
- * Points to the FAQ page — clicking "Support" shows the FAQ list.
+ * Points to the FAQ page — clicking "Help" shows the FAQ list.
  */
-export const SUPPORT_NAV: NavItem = { key: "support", label: "Support", icon: "support_agent", route: "/dashboard/faq" };
+export const SUPPORT_NAV: NavItem = { key: "support", label: "Help", icon: "support_agent", route: "/dashboard/faq" };
 
 export const DASHBOARD_NAV: Record<Role, NavItem[]> = {
   super_admin: SUPER_ADMIN_OPT,
@@ -71,7 +72,7 @@ export const DASHBOARD_NAV: Record<Role, NavItem[]> = {
     DASHBOARD,
     // { key: "find-investors", label: "Find Investors", icon: "savings", route: "/dashboard/find-investors" },
     // REELS,
-    AI_INSIGHTS,
+    // AI_INSIGHTS,
     // DISCOVER,
     EXPLORE,
     CONNECTIONS,
@@ -84,7 +85,7 @@ export const DASHBOARD_NAV: Record<Role, NavItem[]> = {
     DASHBOARD,
     // { key: "browse-startups", label: "Browse Startups", icon: "rocket_launch", route: "/dashboard/browse-startups" },
     // REELS,
-    AI_INSIGHTS,
+    // AI_INSIGHTS,
     // DISCOVER,
     EXPLORE,
     CONNECTIONS,
@@ -98,8 +99,8 @@ export const DASHBOARD_NAV: Record<Role, NavItem[]> = {
     // { key: "match", label: "Match", icon: "join_inner", route: "/dashboard/match" },
     // REELS,
     // { key: "global", label: "Global", icon: "public", route: "/dashboard/global" },
-    AI_INSIGHTS,
-    { key: "expand", label: "Expand", icon: "open_in_full", route: "/dashboard/expand" },
+    // AI_INSIGHTS,
+    // { key: "expand", label: "Expand", icon: "open_in_full", route: "/dashboard/expand" },
     // DISCOVER,
     EXPLORE,
     CONNECTIONS,
