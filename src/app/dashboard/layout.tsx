@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BottomTabBar, type BottomTabItem } from "@/components/ui/BottomTabBar";
-import { getBottomTabsForRole } from "@/lib/dashboard-nav";
+import { getBottomTabsForRole, getNavForRole } from "@/lib/dashboard-nav";
 import { AuthProvider, useAuth } from "@/components/auth/AuthProvider";
 import { isUserRole } from "@/lib/roles";
 import { DashboardSidebar } from "@/components/layout/sidebar";
+import { MoreScreen } from "@/components/layout/MoreScreen";
 import { DashboardNavbar } from "@/components/layout/navbar";
 import { getSessionLimitStatus } from "@/services/session.service";
 import type { ApiError } from "@/lib/axios";
@@ -14,7 +15,7 @@ const FULL_SESSION_TOKEN_TYPE = "AUTH_ACCESS_TOKEN";
 
 function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { role, tokenType, isLoaded } = useAuth();
+  const { role, tokenType, isLoaded, logout } = useAuth();
   const hasFullSession = tokenType === FULL_SESSION_TOKEN_TYPE;
   const [verified, setVerified] = useState(false);
   // Set on a non-401 verification failure (network drop, timeout, 500, CORS
@@ -40,6 +41,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const pathname = usePathname();
+  // Full-screen "More" page (mobile, user roles with a bottom tab bar).
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => setMoreOpen(false), [pathname]);
   const bottomTabs = role ? getBottomTabsForRole(role) : [];
   const isTabActive = (route: string) =>
     route === "/dashboard" ? pathname === route : pathname.startsWith(route);
@@ -53,8 +57,17 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       // Badge counts are intentionally off for now — pass `badge` here once the
       // dashboard/API counts are ready.
     })),
-    { key: "more", label: "More", icon: "more_horiz", onClick: () => setNavOpen(true) },
+    { key: "more", label: "More", icon: "more_horiz", active: moreOpen, onClick: () => setMoreOpen((v) => !v) },
   ];
+  // "More" lists every nav item the bottom tabs don't already cover, with My profile
+  // ahead of Membership.
+  const MORE_ORDER = ["offers", "profile", "subscription"];
+  const tabRoutes = bottomTabs.map((t) => t.route);
+  const moreItems = role
+    ? getNavForRole(role)
+        .filter((i) => !tabRoutes.includes(i.route))
+        .sort((a, b) => (MORE_ORDER.indexOf(a.key) + 1 || 99) - (MORE_ORDER.indexOf(b.key) + 1 || 99))
+    : [];
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -92,7 +105,10 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       <DashboardSidebar open={navOpen} onClose={closeNav} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <DashboardNavbar onMenuClick={() => setNavOpen(true)} />
-        <div className="thin-scrollbar flex-1 overflow-y-auto">{children}</div>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div className="thin-scrollbar flex-1 overflow-y-auto">{children}</div>
+          {bottomTabs.length > 0 && moreOpen && <MoreScreen items={moreItems} onLogout={logout} />}
+        </div>
         {bottomTabs.length > 0 && <BottomTabBar items={tabItems} ariaLabel="Primary navigation" />}
       </div>
     </div>

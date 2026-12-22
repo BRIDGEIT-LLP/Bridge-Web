@@ -8,7 +8,7 @@ import { BrandLockup } from "@/components/layout/navbar";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { SwitchUserModal } from "@/components/dashboard/SwitchUserModal";
 import { PaymentFailedSidebarCard } from "@/components/layout/PaymentFailedSidebarCard";
-import { getNavForRole, SUPPORT_NAV } from "@/lib/dashboard-nav";
+import { getNavForRole, SUPPORT_NAV, type NavItem } from "@/lib/dashboard-nav";
 import { isStaffRole, isUserRole } from "@/lib/roles";
 import { fetchVerificationQueue } from "@/services/admin.service";
 import { onVerificationQueueChanged } from "@/lib/verification-queue-events";
@@ -109,7 +109,14 @@ export function DashboardSidebar({ open = false, onClose }: DashboardSidebarProp
 
   if (!role) return null;
 
-  const navItems = getNavForRole(role);
+  const allNavItems = getNavForRole(role);
+  // "Account" group (prototype order): My profile, Membership, then Help.
+  const ACCOUNT_ORDER = ["profile", "subscription"];
+  const navItems = allNavItems.filter((i) => !ACCOUNT_ORDER.includes(i.key));
+  const accountItems: NavItem[] = [
+    ...ACCOUNT_ORDER.map((k) => allNavItems.find((i) => i.key === k)).filter((i): i is NavItem => !!i),
+    ...(!isStaffRole(role) ? [SUPPORT_NAV] : []),
+  ];
 
   /** Active when the path equals the route, or is a nested child of it. */
   const isActive = (route: string) =>
@@ -122,6 +129,48 @@ export function DashboardSidebar({ open = false, onClose }: DashboardSidebarProp
     setHoverLabel({ text, top: rect.top + rect.height / 2 });
   };
   const hideLabel = () => setHoverLabel(null);
+
+  // Entries that stay visible but can't be clicked.
+  const DISABLED_KEYS = [SUPPORT_NAV.key];
+  const renderItem = (item: NavItem) => {
+    const active = isActive(item.route);
+    if (DISABLED_KEYS.includes(item.key)) {
+      return (
+        <li key={item.key}>
+          <span
+            aria-disabled="true"
+            onMouseEnter={(e) => showLabel(e, item.label)}
+            onMouseLeave={hideLabel}
+            className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-on-surface-variant opacity-50"
+          >
+            <Icon name={item.icon} size={20} className="shrink-0" />
+            <RowLabel collapsed={railCollapsed}>{item.label}</RowLabel>
+          </span>
+        </li>
+      );
+    }
+    return (
+      <li key={item.key}>
+        <Link
+          href={item.route}
+          aria-current={active ? "page" : undefined}
+          onMouseEnter={(e) => showLabel(e, item.label)}
+          onMouseLeave={hideLabel}
+          className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+            active
+              ? "bg-primary-container/50 text-primary"
+              : "text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface"
+          }`}
+        >
+          <Icon name={item.icon} size={20} filled={active} className="shrink-0" />
+          <RowLabel collapsed={railCollapsed}>{item.label}</RowLabel>
+          {item.key === "verification-queue" && !railCollapsed && verificationQueueCount > 0 && (
+            <NavBadge count={verificationQueueCount} />
+          )}
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <>
@@ -162,67 +211,38 @@ export function DashboardSidebar({ open = false, onClose }: DashboardSidebarProp
       {/* Nav — scrolls if it overflows */}
       <nav className="thin-scrollbar flex-1 overflow-y-auto px-3 py-2">
         <ul className="flex flex-col gap-1">
-          {navItems.map((item) => {
-            const active = isActive(item.route);
-
-            return (
-              <li key={item.key}>
-                <Link
-                  href={item.route}
-                  aria-current={active ? "page" : undefined}
-                  onMouseEnter={(e) => showLabel(e, item.label)}
-                  onMouseLeave={hideLabel}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
-                    active
-                      ? "bg-primary-container/50 text-primary"
-                      : "text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface"
-                  }`}
-                >
-                  <Icon name={item.icon} size={20} filled={active} className="shrink-0" />
-                  <RowLabel collapsed={railCollapsed}>{item.label}</RowLabel>
-                  {item.key === "verification-queue" && !railCollapsed && verificationQueueCount > 0 && (
-                    <NavBadge count={verificationQueueCount} />
-                  )}
-                </Link>
-              </li>
-            );
-          })}
+          {navItems.map(renderItem)}
         </ul>
+
+        {accountItems.length > 0 && (
+          <>
+            {railCollapsed ? (
+              <hr className="mx-3 my-3 border-outline-variant/30" />
+            ) : (
+              <p className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant/70">
+                Account
+              </p>
+            )}
+            <ul className="flex flex-col gap-1">{accountItems.map(renderItem)}</ul>
+          </>
+        )}
       </nav>
 
-      {/* Bottom-pinned: switch user (user roles only) + profile + support + logout */}
+      {/* Bottom-pinned: switch user (user roles only) + logout */}
       <div className="border-t border-outline-variant/30 p-3">
         {!railCollapsed && <PaymentFailedSidebarCard role={role} />}
         {isUserRole(role) && (
           <button
             type="button"
-            onClick={() => setSwitchOpen(true)}
+            disabled
+            aria-disabled="true"
             onMouseEnter={(e) => showLabel(e, "Switch User")}
             onMouseLeave={hideLabel}
-            className="mb-2 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-highest hover:text-on-surface"
+            className="mb-2 flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-on-surface-variant opacity-50"
           >
             <Icon name="swap_horiz" size={20} className="shrink-0" />
             <RowLabel collapsed={railCollapsed}>Switch User</RowLabel>
           </button>
-        )}
-
-        {/* Support — links to the FAQ page. Hidden for staff (admin / super_admin):
-            they manage the FAQs instead of raising support requests. */}
-        {!isStaffRole(role) && (
-          <Link
-            href={SUPPORT_NAV.route}
-            aria-current={isActive(SUPPORT_NAV.route) ? "page" : undefined}
-            onMouseEnter={(e) => showLabel(e, SUPPORT_NAV.label)}
-            onMouseLeave={hideLabel}
-            className={`mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
-              isActive(SUPPORT_NAV.route)
-                ? "bg-primary-container/50 text-primary"
-                : "text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface"
-            }`}
-          >
-            <Icon name={SUPPORT_NAV.icon} size={20} filled={isActive(SUPPORT_NAV.route)} className="shrink-0" />
-            <RowLabel collapsed={railCollapsed}>{SUPPORT_NAV.label}</RowLabel>
-          </Link>
         )}
 
         <button
