@@ -7,6 +7,7 @@
   --primary: #0C56D0; --primary-hover: #0A49B0; --primary-pressed: #083C92; --tint: #EAF1FC; --disabled: #A8BFE8;
   --text: #1A1F2B; --muted: #5B6472; --faint: #8A93A0; --border: #CFD6DF; --line: #E3E8EE; --surface: #F6F8FA; --white: #FFFFFF;
   --success: #1F7A4D; --success-tint: #EAF5EF; --error: #9F403D; --error-tint: #FBEEED;
+  --warning: #9A6B14; --warning-tint: #FBF3E1;
   --shadow-2: 0 10px 30px rgba(26, 31, 43, .08);
   --font-display: var(--font-manrope), "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -145,6 +146,7 @@
 .bp .field input[readonly] { background: var(--surface); color: var(--muted); }
 .bp .gst-result { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-md); font-size: 13px; }
 .bp .gst-result.ok { background: var(--success-tint); color: var(--text); }
+.bp .gst-result.warn { background: var(--warning-tint); color: var(--text); }
 .bp .gst-result.err { background: var(--error-tint); color: var(--error); }
 .bp .gst-result.wait { background: var(--surface); color: var(--muted); align-items: center; }
 .bp .gst-result .small { font-size: 12.5px; font-weight: 600; }

@@ -43,6 +43,11 @@ const CHECK_FIELDS: Record<"b2b_enterprise" | "startup" | "investor", CheckSpec[
 
 const PAN_ERROR = "PAN is 5 letters, 4 digits, then 1 letter, like ABCDE1234F.";
 
+/** Case/whitespace/punctuation-insensitive name comparison, per FRD §4.8 (cross-reference
+ * only — the FRD doesn't call for surfacing the government-registered name itself). */
+const normalizeName = (name: string) => name.toUpperCase().replace(/[^A-Z\s]/g, "").replace(/\s+/g, " ").trim();
+const namesMatch = (a: string, b: string) => !!a && !!b && normalizeName(a) === normalizeName(b);
+
 /**
  * Step 3: "Check your business". Which data points are asked depends on the role.
  *
@@ -68,8 +73,12 @@ export default function BusinessCheckPage() {
   const [gst, setGst] = useState(String(data.gstNumber ?? ""));
   const [gstState, setGstState] = useState<CheckState>(data.gstNumber ? "verified" : "idle");
   const [gstMsg, setGstMsg] = useState("");
+  const [gstStatus, setGstStatus] = useState<string | null>(null);
+  const [gstNameMatch, setGstNameMatch] = useState<boolean | null>(null);
   const gstReq = useRef(0);
   const [cinMsg, setCinMsg] = useState("");
+  const [cinStatus, setCinStatus] = useState<string | null>(null);
+  const [cinNameMatch, setCinNameMatch] = useState<boolean | null>(null);
   const [pan, setPan] = useState(String(data.panNumber ?? ""));
   const cinReq = useRef(0);
 
@@ -137,6 +146,8 @@ export default function BusinessCheckPage() {
       if (!res.data?.verified) throw { message: res.message ?? ERROR_MESSAGES.CIN_VERIFICATION_FAILED } as ApiError;
       setCinState("verified");
       setCinMsg(res.message ?? "");
+      setCinStatus(res.data?.companyStatus ?? null);
+      setCinNameMatch(res.data?.companyName ? namesMatch(res.data.companyName, company) : null);
     } catch (err) {
       if (id !== cinReq.current) return;
       setCinState("failed");
@@ -164,6 +175,9 @@ export default function BusinessCheckPage() {
       if (!res.data?.verified) throw { message: res.message ?? ERROR_MESSAGES.GST_VERIFICATION_FAILED } as ApiError;
       setGstState("verified");
       setGstMsg(res.message ?? "");
+      setGstStatus(res.data?.status ?? null);
+      const gstName = res.data?.legalName ?? res.data?.tradeName ?? null;
+      setGstNameMatch(gstName ? namesMatch(gstName, company) : null);
     } catch (err) {
       if (id !== gstReq.current) return;
       setGstState("failed");
@@ -221,9 +235,11 @@ export default function BusinessCheckPage() {
 
   const current = stepNumber("business");
 
-  const Ok = ({ title, detail }: { title: string; detail: string }) => (
-    <div className="gst-result ok">
-      <span style={{ color: "var(--success)" }}><Check size={16} strokeWidth={3} /></span>
+  const Ok = ({ title, detail, warn }: { title: string; detail: string; warn?: boolean }) => (
+    <div className={`gst-result ${warn ? "warn" : "ok"}`}>
+      <span style={{ color: warn ? "var(--warning)" : "var(--success)" }}>
+        {warn ? <AlertCircle size={16} /> : <Check size={16} strokeWidth={3} />}
+      </span>
       <div className="stack" style={{ ["--g" as string]: "2px" }}>
         <strong className="small">{title}</strong>
         {detail && <span className="tiny muted">{detail}</span>}
@@ -241,13 +257,31 @@ export default function BusinessCheckPage() {
     if (key === "gstin") {
       if (gstState === "checking") return <Wait what="the GST network" />;
       if (gstState === "failed") return <Fail msg={gstMsg} />;
-      if (gstState === "verified") return <Ok title={`${company} · Active`} detail={gstMsg || "Verified with the GST network"} />;
+      if (gstState === "verified") {
+        const matchLabel = gstNameMatch === null ? "Verified" : gstNameMatch ? "Name matches" : "Name does not match";
+        return (
+          <Ok
+            title={`${matchLabel} · ${gstStatus ?? "Active"}`}
+            detail={gstMsg || "Verified with the GST network"}
+            warn={gstNameMatch === false}
+          />
+        );
+      }
       return null;
     }
     if (key === "cin") {
       if (cinState === "checking") return <Wait what="MCA21" />;
       if (cinState === "failed") return <Fail msg={cinMsg} />;
-      if (cinState === "verified") return <Ok title={`${company} · Active on MCA21`} detail={cinMsg} />;
+      if (cinState === "verified") {
+        const matchLabel = cinNameMatch === null ? "Verified" : cinNameMatch ? "Name matches" : "Name does not match";
+        return (
+          <Ok
+            title={`${matchLabel} · ${cinStatus ?? "Active"} on MCA21`}
+            detail={cinMsg}
+            warn={cinNameMatch === false}
+          />
+        );
+      }
       return null;
     }
     if (!pan) return null;
@@ -330,12 +364,16 @@ export default function BusinessCheckPage() {
                         setGst(v.replace(/-/g, ""));
                         setGstState("idle");
                         setGstMsg("");
+                        setGstStatus(null);
+                        setGstNameMatch(null);
                         if (v.length === 15) void runGst(v);
                         return;
                       }
                       setCin(v);
                       setCinState("idle");
                       setCinMsg("");
+                      setCinStatus(null);
+                      setCinNameMatch(null);
                       if (v.length === 21) void runCin(v);
                     }}
                     onBlur={() => {
