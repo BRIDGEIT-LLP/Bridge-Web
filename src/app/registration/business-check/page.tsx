@@ -64,7 +64,7 @@ export default function BusinessCheckPage() {
   const role = String(data.role ?? "");
   const isB2B = role === "b2b_enterprise";
   const specs = CHECK_FIELDS[(role in CHECK_FIELDS ? role : "startup") as keyof typeof CHECK_FIELDS];
-  const company = String(data.legalName ?? "") || "Your company";
+  const declaredCompanyName = String(data.legalName ?? "").trim();
   const personName = `${String(data.firstName ?? "")} ${String(data.lastName ?? "")}`.trim();
 
   const savedCin = String((isB2B ? data.cinNumber : data.businessCin) ?? "");
@@ -147,7 +147,7 @@ export default function BusinessCheckPage() {
       setCinState("verified");
       setCinMsg(res.message ?? "");
       setCinStatus(res.data?.companyStatus ?? null);
-      setCinNameMatch(res.data?.companyName ? namesMatch(res.data.companyName, company) : null);
+      setCinNameMatch(res.data?.companyName && declaredCompanyName ? namesMatch(res.data.companyName, declaredCompanyName) : null);
     } catch (err) {
       if (id !== cinReq.current) return;
       setCinState("failed");
@@ -177,7 +177,7 @@ export default function BusinessCheckPage() {
       setGstMsg(res.message ?? "");
       setGstStatus(res.data?.status ?? null);
       const gstName = res.data?.legalName ?? res.data?.tradeName ?? null;
-      setGstNameMatch(gstName ? namesMatch(gstName, company) : null);
+      setGstNameMatch(gstName && declaredCompanyName ? namesMatch(gstName, declaredCompanyName) : null);
     } catch (err) {
       if (id !== gstReq.current) return;
       setGstState("failed");
@@ -261,7 +261,7 @@ export default function BusinessCheckPage() {
         const matchLabel = gstNameMatch === null ? "Verified" : gstNameMatch ? "Name matches" : "Name does not match";
         return (
           <Ok
-            title={`${matchLabel} · ${gstStatus ?? "Active"}`}
+            title={gstStatus ? `${matchLabel} · ${gstStatus}` : matchLabel}
             detail={gstMsg || "Verified with the GST network"}
             warn={gstNameMatch === false}
           />
@@ -276,7 +276,7 @@ export default function BusinessCheckPage() {
         const matchLabel = cinNameMatch === null ? "Verified" : cinNameMatch ? "Name matches" : "Name does not match";
         return (
           <Ok
-            title={`${matchLabel} · ${cinStatus ?? "Active"} on MCA21`}
+            title={cinStatus ? `${matchLabel} · ${cinStatus} on MCA21` : `${matchLabel} on MCA21`}
             detail={cinMsg}
             warn={cinNameMatch === false}
           />
@@ -390,7 +390,7 @@ export default function BusinessCheckPage() {
             <div className="banner info">
               <ShieldCheck size={16} />
               <span className="grow small">
-                The name on these records must match <strong>{String(data.legalName ?? "") || "your company"}</strong>. If it
+                The name on these records must match <strong>{declaredCompanyName || "your company"}</strong>. If it
                 doesn’t, we’ll ask you to explain during review.
               </span>
             </div>
