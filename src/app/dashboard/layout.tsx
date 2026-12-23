@@ -9,6 +9,7 @@ import { isUserRole } from "@/lib/roles";
 import { DashboardSidebar } from "@/components/layout/sidebar";
 import { MoreScreen } from "@/components/layout/MoreScreen";
 import { DashboardNavbar } from "@/components/layout/navbar";
+import { NotificationsProvider } from "@/components/notifications/NotificationsProvider";
 import { getSessionLimitStatus } from "@/services/session.service";
 import type { ApiError } from "@/lib/axios";
 const FULL_SESSION_TOKEN_TYPE = "AUTH_ACCESS_TOKEN";
@@ -101,6 +102,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
+    <NotificationsProvider enabled={isUserRole(role)}>
     <div className="flex h-full">
       <DashboardSidebar open={navOpen} onClose={closeNav} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -112,6 +114,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
         {bottomTabs.length > 0 && <BottomTabBar items={tabItems} ariaLabel="Primary navigation" />}
       </div>
     </div>
+    </NotificationsProvider>
   );
 }
 

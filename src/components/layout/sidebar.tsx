@@ -12,6 +12,7 @@ import { getNavForRole, SUPPORT_NAV, type NavItem } from "@/lib/dashboard-nav";
 import { isStaffRole, isUserRole } from "@/lib/roles";
 import { fetchVerificationQueue } from "@/services/admin.service";
 import { onVerificationQueueChanged } from "@/lib/verification-queue-events";
+import { useNotifications } from "@/components/notifications/NotificationsProvider";
 
 /** Small count pill for a sidebar nav row — same look as the mobile BottomTabBar's
  *  badge (src/components/ui/BottomTabBar.tsx), but inline (after the label) instead
@@ -67,6 +68,7 @@ export function DashboardSidebar({ open = false, onClose }: DashboardSidebarProp
   const [collapsed, setCollapsed] = useState(false);
   const [hoverLabel, setHoverLabel] = useState<{ text: string; top: number } | null>(null);
   const [verificationQueueCount, setVerificationQueueCount] = useState(0);
+  const { unreadCount: unreadNotifications } = useNotifications();
 
   // Navigating closes the drawer — otherwise it stays over the page you just opened.
   useEffect(() => {
@@ -166,6 +168,9 @@ export function DashboardSidebar({ open = false, onClose }: DashboardSidebarProp
           <RowLabel collapsed={railCollapsed}>{item.label}</RowLabel>
           {item.key === "verification-queue" && !railCollapsed && verificationQueueCount > 0 && (
             <NavBadge count={verificationQueueCount} />
+          )}
+          {item.key === "notifications" && !railCollapsed && unreadNotifications > 0 && (
+            <NavBadge count={unreadNotifications} />
           )}
         </Link>
       </li>
