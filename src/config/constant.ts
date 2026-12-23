@@ -26,11 +26,18 @@ const DEAL_ROOMS = `${BASE}/deal-rooms`;
 const MEETINGS = `${BASE}/meetings`;
 // FAQs — active FAQ entries visible to all logged-in users.
 const FAQS = `${BASE}/faqs`;
+// In-app notifications (list, unread count, read state, per-category preferences).
+const NOTIFICATIONS = `${BASE}/notifications`;
 // SUBSCRIPTIONS — user subscription.
 const SUBSCRIPTIONS = `${BASE}/subscriptions`;
 
 /** API endpoint paths (relative to NEXT_PUBLIC_API_BASE_URL host). */
 export const API_ENDPOINTS = {
+  NOTIFICATIONS,
+  NOTIFICATIONS_UNREAD_COUNT: `${NOTIFICATIONS}/unread-count`,
+  NOTIFICATIONS_READ_ALL: `${NOTIFICATIONS}/read-all`,
+  NOTIFICATIONS_PREFERENCES: `${NOTIFICATIONS}/preferences`,
+  NOTIFICATION_READ: (id: number) => `${NOTIFICATIONS}/${id}/read`,
   // TODO: replace with the real register path from the curl.
   REGISTER: `${AUTH}/company-registration`,
   // Checks a GSTIN against sandbox.co.in — called when the GST field loses focus
