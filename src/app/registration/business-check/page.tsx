@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BrandLockup } from "@/components/layout/navbar";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -82,8 +82,16 @@ export default function BusinessCheckPage() {
   const [pan, setPan] = useState(String(data.panNumber ?? ""));
   const cinReq = useRef(0);
 
-  // Prefill from what PUT /business-check stored, e.g. after a refresh or on another device. Only fills
-  // fields that are still empty so it never overwrites what the user has typed.
+  // Registered names from a saved GST/CIN check, held separately from gstNameMatch/cinNameMatch
+  // because declaredCompanyName (data.legalName) loads asynchronously from the server via
+  // OnboardingProvider.refreshFromServer() — it is often still "" when this prefill runs, so the
+  // match can't always be computed right away. The effect below recomputes once both are ready.
+  const [savedGstRegisteredName, setSavedGstRegisteredName] = useState<string | null>(null);
+  const [savedMcaRegisteredName, setSavedMcaRegisteredName] = useState<string | null>(null);
+
+  // Prefill from what PUT /business-check stored, e.g. after a refresh, on another device, or when
+  // resuming from step 1 with a GSTIN/CIN already carried in the local draft. Only fills fields that
+  // are still empty so it never overwrites what the user has typed.
   useEffect(() => {
     let cancelled = false;
     getBusinessCheck()
@@ -93,10 +101,12 @@ export default function BusinessCheckPage() {
         if (saved.cin_number && saved.is_cin_verified) {
           setCin((cur) => cur || saved.cin_number!);
           setCinState((cur) => (cur === "idle" ? "verified" : cur));
+          if (saved.mca_registered_name) setSavedMcaRegisteredName(saved.mca_registered_name);
         }
         if (saved.gst_number && saved.is_gst_verified) {
           setGst((cur) => cur || saved.gst_number!);
           setGstState((cur) => (cur === "idle" ? "verified" : cur));
+          if (saved.gst_registered_name) setSavedGstRegisteredName(saved.gst_registered_name);
         }
         if (saved.pan_number) setPan((cur) => cur || saved.pan_number!);
       })
@@ -107,6 +117,21 @@ export default function BusinessCheckPage() {
       cancelled = true;
     };
   }, []);
+
+  // Fallback name-match verdict derived from the already-verified/saved registered name, used
+  // whenever a live verifyGst/verifyCin call (gstNameMatch/cinNameMatch below) hasn't run this
+  // visit — e.g. resuming a draft, or declaredCompanyName (data.legalName, loaded asynchronously
+  // via OnboardingProvider.refreshFromServer()) arriving after the prefill above. Never re-calls
+  // verifyGst/verifyCin itself — that would re-bill the vendor for a check that already ran — so a
+  // resumed session shows the real "Name does not match" instead of a stale "Verified".
+  const prefillGstNameMatch = useMemo(
+    () => (declaredCompanyName && savedGstRegisteredName ? namesMatch(savedGstRegisteredName, declaredCompanyName) : null),
+    [declaredCompanyName, savedGstRegisteredName],
+  );
+  const prefillCinNameMatch = useMemo(
+    () => (declaredCompanyName && savedMcaRegisteredName ? namesMatch(savedMcaRegisteredName, declaredCompanyName) : null),
+    [declaredCompanyName, savedMcaRegisteredName],
+  );
 
   const cinOptional = role === "investor";
   const panValid = PAN_REGEX.test(pan);
@@ -258,12 +283,13 @@ export default function BusinessCheckPage() {
       if (gstState === "checking") return <Wait what="the GST network" />;
       if (gstState === "failed") return <Fail msg={gstMsg} />;
       if (gstState === "verified") {
-        const matchLabel = gstNameMatch === null ? "Verified" : gstNameMatch ? "Name matches" : "Name does not match";
+        const effectiveGstNameMatch = gstNameMatch ?? prefillGstNameMatch;
+        const matchLabel = effectiveGstNameMatch === null ? "Verified" : effectiveGstNameMatch ? "Name matches" : "Name does not match";
         return (
           <Ok
             title={gstStatus ? `${matchLabel} · ${gstStatus}` : matchLabel}
             detail={gstMsg || "Verified with the GST network"}
-            warn={gstNameMatch === false}
+            warn={effectiveGstNameMatch === false}
           />
         );
       }
@@ -273,12 +299,13 @@ export default function BusinessCheckPage() {
       if (cinState === "checking") return <Wait what="MCA21" />;
       if (cinState === "failed") return <Fail msg={cinMsg} />;
       if (cinState === "verified") {
-        const matchLabel = cinNameMatch === null ? "Verified" : cinNameMatch ? "Name matches" : "Name does not match";
+        const effectiveCinNameMatch = cinNameMatch ?? prefillCinNameMatch;
+        const matchLabel = effectiveCinNameMatch === null ? "Verified" : effectiveCinNameMatch ? "Name matches" : "Name does not match";
         return (
           <Ok
             title={cinStatus ? `${matchLabel} · ${cinStatus} on MCA21` : `${matchLabel} on MCA21`}
             detail={cinMsg}
-            warn={cinNameMatch === false}
+            warn={effectiveCinNameMatch === false}
           />
         );
       }
