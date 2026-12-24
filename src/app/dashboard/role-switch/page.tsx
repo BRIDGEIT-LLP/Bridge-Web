@@ -258,7 +258,7 @@ export default function RoleSwitchReviewPage() {
                 <button
                   type="button"
                   onClick={() => setSelected(item)}
-                  className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-surface-container-high/40"
+                  className="flex w-full items-center gap-2 px-3 py-3 text-left sm:gap-3 sm:px-5 transition-colors hover:bg-surface-container-high/40"
                 >
                   <Avatar photoKey={item.photoKey} alt={item.userName} className="size-9 shrink-0 rounded-full">
                     <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-container text-sm font-bold text-on-primary-container">
@@ -267,8 +267,19 @@ export default function RoleSwitchReviewPage() {
                   </Avatar>
 
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-on-surface">{item.userName}</p>
+                    <p className="break-words text-sm font-bold text-on-surface sm:truncate">{item.userName}</p>
                     <p className="truncate text-xs text-on-surface-variant">{item.email}</p>
+                    {/* The columns hidden on narrow screens, folded under the name. */}
+                    <p className="break-words text-xs text-on-surface-variant md:hidden">{item.companyName ?? "—"}</p>
+                    <p className="text-xs text-on-surface sm:hidden">
+                      {roleLabel(item.roleCode)} ·{" "}
+                      <span className={item.isProfileCompleted ? "text-on-surface-variant" : "font-semibold text-error"}>
+                        {item.isProfileCompleted ? "Profile completed" : "Profile incomplete"}
+                      </span>
+                    </p>
+                    {item.switchedAt && (
+                      <p className="text-xs text-on-surface-variant lg:hidden">Added {formatDate(item.switchedAt)}</p>
+                    )}
                   </div>
 
                   <div className="hidden min-w-0 flex-1 text-sm text-on-surface md:block">

@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Narrow OR short screens: phones, and laptops/landscape where height is tight. */
+@custom-variant compact {
+  @media (width < 40rem), (height < 760px) {
+    @slot;
+  }
+}
+
 /*
   Design system mirrored from the Stitch "Corporate Portal" screens
   (project 17725182936738879929). Token NAMES match the Stitch tailwind.config
@@ -102,7 +109,7 @@ body {
   background: var(--color-background);
   color: var(--color-on-surface);
   font-family: var(--font-body);
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* Chrome, Safari, Edge */
@@ -249,4 +256,102 @@ body.modal-open main {
   /* -webkit-font-feature-settings: liga; */
   -webkit-font-smoothing: antialiased;
   font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+}
+
+/* ---------- Responsive ---------- */
+
+/* Phones zoom the page when a focused field's text is under 16px. */
+@media (max-width: 767px) and (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [inputmode="numeric"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Data tables: when the wrapper is too narrow for columns, each row becomes a card
+   and each cell shows its column name (from `data-label`). `data-full` cells take a
+   whole row. Keyed on the wrapper's width, so it also covers a tablet or a small
+   laptop where the sidebar leaves less room than the screen suggests. */
+.rtable-wrap {
+  container-type: inline-size;
+}
+
+@container (max-width: 880px) {
+  .rtable,
+  .rtable tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .rtable thead {
+    display: none;
+  }
+  .rtable tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    column-gap: 1.5rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid rgb(115 124 127 / 0.15);
+  }
+  .rtable tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .rtable tbody td {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border: 0;
+    padding: 0.3rem 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .rtable tbody td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--color-on-surface-variant);
+  }
+  .rtable tbody td[data-full] {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .rtable tbody td[data-full="actions"] {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .rtable tbody td[data-full="stack"] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.15rem;
+  }
+}
+
+/* Still a table, but tight (a typical laptop with the sidebar open): trim the cell
+   padding and let long names truncate, so the action column stays in view. */
+@container (min-width: 881px) and (max-width: 1150px) {
+  .rtable th,
+  .rtable td {
+    padding-left: 0.6rem;
+    padding-right: 0.6rem;
+  }
+  .rtable td p.truncate {
+    max-width: 13rem;
+  }
+}
+
+/* Until the icon font loads, a ligature name ("chevron_right") would take its full
+   text width and squeeze whatever sits beside it. Every symbol is 1em wide. In
+   `base` so a size/width utility on an icon still wins. */
+@layer base {
+  .material-symbols-outlined {
+    width: 1em;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
 }

@@ -286,8 +286,8 @@ export default function AdminManagementPage() {
               10 × 69px), so the card keeps its height on a short last page and the rows —
               not the header — scroll. `border-separate` (not `collapse`) is required for the
               sticky header to keep its bottom rule; row rules therefore live on the `td`s. */}
-          <div className="h-[500px] overflow-auto">
-            <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left">
+          <div className="rtable-wrap overflow-auto xl:h-[500px]">
+            <table className="rtable w-full min-w-[900px] border-separate border-spacing-0 text-left">
               <thead>
                 <tr>
                   {COLUMNS.map((col) => (
@@ -306,8 +306,8 @@ export default function AdminManagementPage() {
                     key={a.id}
                     className="group transition-colors last:[&>td]:border-0 hover:bg-surface-container-low [&>td]:border-b [&>td]:border-outline/5"
                   >
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
+                    <td data-full="" className="px-5 py-4">
+                      <div className="flex min-w-0 items-center gap-3">
                         <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-container text-sm font-bold text-on-primary-container">
                           {initials(a.name)}
                         </div>
@@ -317,26 +317,26 @@ export default function AdminManagementPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-label="Role" className="px-5 py-4">
                       <span className="rounded bg-surface-container-high px-2 py-1 text-[10px] font-bold uppercase tracking-tight text-on-surface-variant">
                         {a.role === "super_admin" ? "Super Admin" : "Admin"}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-sm text-on-surface-variant">
+                    <td data-label="Created" className="px-5 py-4 text-sm text-on-surface-variant">
                       {a.createdAt ? formatDate(a.createdAt) : "—"}
                     </td>
-                    <td className="px-5 py-4 text-sm text-on-surface-variant">
+                    <td data-label="Last login" className="px-5 py-4 text-sm text-on-surface-variant">
                       {a.lastLoginAt ? timeAgo(a.lastLoginAt) : "—"}
                     </td>
-                    <td className="px-5 py-4 text-center">
+                    <td data-label="Permissions" className="px-5 py-4 text-center">
                       <span className="rounded-full bg-surface-container px-2 py-0.5 text-xs font-semibold text-on-secondary-container">
                         {a.role === "super_admin" ? "All" : a.permissions.length}
                       </span>
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-label="Status" className="px-5 py-4">
                       <StatusPill {...ADMIN_STATUS_META[a.status]} />
                     </td>
-                    <td className="py-4 pl-5 pr-8">
+                    <td data-full="actions" className="py-4 pl-5 pr-8">
                       <div className="flex items-center justify-end gap-1">
                         <RowAction icon="visibility" label={`View ${a.name}`} title="View Details" onClick={() => setViewing(a)} />
                         <RowAction
