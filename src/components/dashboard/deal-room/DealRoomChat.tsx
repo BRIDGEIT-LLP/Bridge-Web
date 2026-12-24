@@ -360,7 +360,7 @@ export function DealRoomChat({
     // h-full (not 100vh) fills the dashboard layout's own scroll container exactly, so
     // ONLY the message thread (or the active tab's content) scrolls — the page title,
     // header card and tab bar stay pinned. min-h-0 lets flex children shrink.
-    <div className="mx-auto flex h-full min-h-0 max-w-6xl flex-col gap-3 p-3 sm:p-4 md:gap-4 md:p-6">
+    <div className="mx-auto flex h-full min-h-0 max-w-6xl flex-col gap-3 p-3 compact:gap-2 sm:p-4 md:gap-4 md:p-6 md:compact:gap-2 md:compact:p-4">
       {/* Membership read-only banner (S40 grace / S41 suspended) */}
       {membershipRestriction && (
         <div
@@ -401,7 +401,7 @@ export function DealRoomChat({
           <Link href={backHref} className="text-xs font-medium text-primary hover:underline">
             Deal rooms
           </Link>
-          <h1 className="font-headline text-xl font-bold tracking-[-0.01em] text-[#1A1F2B]">Deal room</h1>
+          <h1 className="font-headline text-xl font-bold tracking-[-0.01em] text-[#1A1F2B] compact:sr-only">Deal room</h1>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -448,7 +448,7 @@ export function DealRoomChat({
       />
 
       {/* Tabs */}
-      <div role="tablist" className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#E3E8EE]">
+      <div role="tablist" className="flex shrink-0 flex-wrap gap-1 border-b border-[#E3E8EE]">
         {TABS.filter((t) => t.key !== "offers" || isFundingRoom).map((t) => {
           const active = tab === t.key;
           return (
@@ -458,7 +458,7 @@ export function DealRoomChat({
               role="tab"
               aria-selected={active}
               onClick={() => setTab(t.key)}
-              className={`-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-semibold transition-colors ${
+              className={`-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-semibold transition-colors compact:gap-1.5 compact:px-2 compact:py-2 ${
                 active
                   ? "border-primary text-primary"
                   : "border-transparent text-[#5B6472] hover:text-[#1A1F2B]"
@@ -473,7 +473,7 @@ export function DealRoomChat({
 
       {/* ---------------- Conversation ---------------- */}
       {tab === "conversation" && (
-        <div className="flex min-h-0 flex-1 gap-4">
+        <div className="flex min-h-[20rem] flex-1 gap-4">
           {/* Chat card — flex-1 + min-h-0 so its inner thread is the scroll region. */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-[14px] border border-[#E3E8EE] bg-white">
             {/* Slim status row: presence dot + label (and the mobile details button) */}
@@ -654,14 +654,14 @@ export function DealRoomChat({
 
       {/* ---------------- Documents ---------------- */}
       {tab === "documents" && (
-        <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto">
+        <div className="thin-scrollbar min-h-[20rem] flex-1 overflow-y-auto">
           {renderPanel(["documents"])}
         </div>
       )}
 
       {/* ---------------- Offers ---------------- */}
       {tab === "offers" && (
-        <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto">
+        <div className="thin-scrollbar min-h-[20rem] flex-1 overflow-y-auto">
           {hasOffers ? (
             renderPanel(["offers"])
           ) : (
@@ -675,7 +675,7 @@ export function DealRoomChat({
 
       {/* ---------------- Activity ---------------- */}
       {tab === "activity" && (
-        <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto">
+        <div className="thin-scrollbar min-h-[20rem] flex-1 overflow-y-auto">
           <ActivityTab dealRoomId={room.id} counterpartyName={cp.name} refreshKey={activityRefreshKey} />
         </div>
       )}

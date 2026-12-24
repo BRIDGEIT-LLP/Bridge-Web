@@ -149,7 +149,7 @@ export function NotificationsScreen() {
       <h1 className="mb-[22px] font-headline text-[19px] font-bold tracking-[-0.01em] text-[#1A1F2B]">Notifications</h1>
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[#E3E8EE]">
-        <div role="tablist" className="no-scrollbar flex gap-1 overflow-x-auto overflow-y-hidden">
+        <div role="tablist" className="flex flex-wrap gap-1">
           {NOTIFICATION_TABS.map((t) => {
             const active = tab === t.key;
             const badge = tabBadge(t.key);

@@ -223,7 +223,7 @@ export function ExploreView() {
         </header>
 
         {/* Filters */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-[1.5fr_repeat(5,1fr)]">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-[1.5fr_repeat(5,1fr)]">
           <label className="relative col-span-2 sm:col-span-3 lg:col-span-1">
             <Icon
               name="search"

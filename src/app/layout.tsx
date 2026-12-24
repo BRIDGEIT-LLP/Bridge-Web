@@ -37,7 +37,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className="flex h-screen w-screen flex-col overflow-hidden bg-background text-on-surface"
+        className="flex h-dvh w-full flex-col overflow-hidden bg-background text-on-surface"
         suppressHydrationWarning
       >
         <Navbar />

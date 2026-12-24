@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
+import { PaymentFailedSidebarCard } from "@/components/layout/PaymentFailedSidebarCard";
 import { SUPPORT_NAV, type NavItem } from "@/lib/dashboard-nav";
+import type { Role } from "@/lib/roles";
 
 interface MoreScreenProps {
   /** Items not already in the bottom tab bar, in display order. */
   items: NavItem[];
   onLogout: () => void;
+  role: Role;
 }
 
 /**
@@ -15,7 +18,7 @@ interface MoreScreenProps {
  * the off-canvas drawer for user roles: a single card of rows, each with a chevron.
  * Render it inside a `relative` container — it fills that container.
  */
-export function MoreScreen({ items, onLogout }: MoreScreenProps) {
+export function MoreScreen({ items, onLogout, role }: MoreScreenProps) {
   const rowClass = "flex w-full items-center gap-3 px-5 py-4 text-left text-sm font-semibold text-on-surface";
   return (
     <div className="thin-scrollbar absolute inset-0 z-10 overflow-y-auto bg-surface p-4 lg:hidden">
@@ -38,7 +41,17 @@ export function MoreScreen({ items, onLogout }: MoreScreenProps) {
             <Icon name="chevron_right" size={20} className="shrink-0 text-on-surface-variant" />
           </span>
         </li>
+        {/* Same disabled entry the desktop sidebar shows. */}
+        <li>
+          <span aria-disabled="true" className={`${rowClass} cursor-not-allowed opacity-50`}>
+            <Icon name="swap_horiz" size={22} className="shrink-0" />
+            <span className="flex-1">Switch User</span>
+          </span>
+        </li>
       </ul>
+      <div className="mt-4 empty:hidden">
+        <PaymentFailedSidebarCard role={role} />
+      </div>
       <button
         type="button"
         onClick={onLogout}
