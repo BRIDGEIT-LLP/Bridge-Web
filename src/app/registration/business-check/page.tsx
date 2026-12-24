@@ -393,6 +393,12 @@ export default function BusinessCheckPage() {
                         setGstMsg("");
                         setGstStatus(null);
                         setGstNameMatch(null);
+                        // Clears the fallback too: without this, a new GSTIN whose live check
+                        // comes back with no name (nulled on a non-passed outcome, or a
+                        // successful check that just returns none) would fall through to the
+                        // PREVIOUS GSTIN's saved registered name and show a verdict for the
+                        // wrong number.
+                        setSavedGstRegisteredName(null);
                         if (v.length === 15) void runGst(v);
                         return;
                       }
@@ -401,6 +407,7 @@ export default function BusinessCheckPage() {
                       setCinMsg("");
                       setCinStatus(null);
                       setCinNameMatch(null);
+                      setSavedMcaRegisteredName(null);
                       if (v.length === 21) void runCin(v);
                     }}
                     onBlur={() => {
