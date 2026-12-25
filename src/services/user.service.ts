@@ -246,6 +246,13 @@ export interface BusinessCheckData {
   is_cin_verified: boolean;
   pan_number: string | null;
   pan_status: string | null;
+  pan_registered_name: string | null;
+  pan_name_match_status: string | null;
+  pan_name_match_note: string | null;
+  gst_registered_name: string | null;
+  mca_registered_name: string | null;
+  name_match_status: string | null;
+  name_match_note: string | null;
 }
 
 /** What saveBusinessCheck stored (PAN decrypted), used to prefill the Business step. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BrandLockup } from "@/components/layout/navbar";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -43,6 +43,11 @@ const CHECK_FIELDS: Record<"b2b_enterprise" | "startup" | "investor", CheckSpec[
 
 const PAN_ERROR = "PAN is 5 letters, 4 digits, then 1 letter, like ABCDE1234F.";
 
+/** Case/whitespace/punctuation-insensitive name comparison, per FRD §4.8 (cross-reference
+ * only — the FRD doesn't call for surfacing the government-registered name itself). */
+const normalizeName = (name: string) => name.toUpperCase().replace(/[^A-Z\s]/g, "").replace(/\s+/g, " ").trim();
+const namesMatch = (a: string, b: string) => !!a && !!b && normalizeName(a) === normalizeName(b);
+
 /**
  * Step 3: "Check your business". Which data points are asked depends on the role.
  *
@@ -59,7 +64,7 @@ export default function BusinessCheckPage() {
   const role = String(data.role ?? "");
   const isB2B = role === "b2b_enterprise";
   const specs = CHECK_FIELDS[(role in CHECK_FIELDS ? role : "startup") as keyof typeof CHECK_FIELDS];
-  const company = String(data.legalName ?? "") || "Your company";
+  const declaredCompanyName = String(data.legalName ?? "").trim();
   const personName = `${String(data.firstName ?? "")} ${String(data.lastName ?? "")}`.trim();
 
   const savedCin = String((isB2B ? data.cinNumber : data.businessCin) ?? "");
@@ -68,13 +73,34 @@ export default function BusinessCheckPage() {
   const [gst, setGst] = useState(String(data.gstNumber ?? ""));
   const [gstState, setGstState] = useState<CheckState>(data.gstNumber ? "verified" : "idle");
   const [gstMsg, setGstMsg] = useState("");
+  const [gstStatus, setGstStatus] = useState<string | null>(null);
   const gstReq = useRef(0);
   const [cinMsg, setCinMsg] = useState("");
+  const [cinStatus, setCinStatus] = useState<string | null>(null);
   const [pan, setPan] = useState(String(data.panNumber ?? ""));
   const cinReq = useRef(0);
 
-  // Prefill from what PUT /business-check stored, e.g. after a refresh or on another device. Only fills
-  // fields that are still empty so it never overwrites what the user has typed.
+  // The government-registered name for whatever GSTIN/CIN is currently in the field — from a live
+  // verifyGst/verifyCin call, or (if no live call has run this visit) from an earlier saved check.
+  // Single source of truth per field, cleared on edit (see onChange below) so it can never show a
+  // verdict for a number other than the one currently in the input.
+  const [gstRegisteredName, setGstRegisteredName] = useState<string | null>(null);
+  const [mcaRegisteredName, setMcaRegisteredName] = useState<string | null>(null);
+  // Tracks the live field value without needing it in the prefill effect's deps, so that effect
+  // (which can resolve after the user has already edited the field) can check it's still prefilling
+  // the number it fetched for, not a newer one the user typed in the meantime.
+  const gstRef = useRef(gst);
+  const cinRef = useRef(cin);
+  useEffect(() => {
+    gstRef.current = gst;
+  }, [gst]);
+  useEffect(() => {
+    cinRef.current = cin;
+  }, [cin]);
+
+  // Prefill from what PUT /business-check stored, e.g. after a refresh, on another device, or when
+  // resuming from step 1 with a GSTIN/CIN already carried in the local draft. Only fills fields that
+  // are still empty so it never overwrites what the user has typed.
   useEffect(() => {
     let cancelled = false;
     getBusinessCheck()
@@ -84,10 +110,16 @@ export default function BusinessCheckPage() {
         if (saved.cin_number && saved.is_cin_verified) {
           setCin((cur) => cur || saved.cin_number!);
           setCinState((cur) => (cur === "idle" ? "verified" : cur));
+          if (saved.mca_registered_name && (cinRef.current === "" || cinRef.current === saved.cin_number)) {
+            setMcaRegisteredName(saved.mca_registered_name);
+          }
         }
         if (saved.gst_number && saved.is_gst_verified) {
           setGst((cur) => cur || saved.gst_number!);
           setGstState((cur) => (cur === "idle" ? "verified" : cur));
+          if (saved.gst_registered_name && (gstRef.current === "" || gstRef.current === saved.gst_number)) {
+            setGstRegisteredName(saved.gst_registered_name);
+          }
         }
         if (saved.pan_number) setPan((cur) => cur || saved.pan_number!);
       })
@@ -98,6 +130,21 @@ export default function BusinessCheckPage() {
       cancelled = true;
     };
   }, []);
+
+  // Recomputed whenever either input changes — the registered name (from a live check just now, or
+  // a saved one restored above) or declaredCompanyName (data.legalName, which loads asynchronously
+  // via OnboardingProvider.refreshFromServer() and can arrive after a live check already finished).
+  // Never re-calls verifyGst/verifyCin itself — that would re-bill the vendor for a check that
+  // already ran — so the real verdict always appears once both pieces are available, instead of a
+  // live check "losing" its own result to a declaredCompanyName that just hadn't loaded yet.
+  const gstNameMatch = useMemo(
+    () => (declaredCompanyName && gstRegisteredName ? namesMatch(gstRegisteredName, declaredCompanyName) : null),
+    [declaredCompanyName, gstRegisteredName],
+  );
+  const cinNameMatch = useMemo(
+    () => (declaredCompanyName && mcaRegisteredName ? namesMatch(mcaRegisteredName, declaredCompanyName) : null),
+    [declaredCompanyName, mcaRegisteredName],
+  );
 
   const cinOptional = role === "investor";
   const panValid = PAN_REGEX.test(pan);
@@ -137,6 +184,8 @@ export default function BusinessCheckPage() {
       if (!res.data?.verified) throw { message: res.message ?? ERROR_MESSAGES.CIN_VERIFICATION_FAILED } as ApiError;
       setCinState("verified");
       setCinMsg(res.message ?? "");
+      setCinStatus(res.data?.companyStatus ?? null);
+      setMcaRegisteredName(res.data?.companyName ?? null);
     } catch (err) {
       if (id !== cinReq.current) return;
       setCinState("failed");
@@ -164,6 +213,8 @@ export default function BusinessCheckPage() {
       if (!res.data?.verified) throw { message: res.message ?? ERROR_MESSAGES.GST_VERIFICATION_FAILED } as ApiError;
       setGstState("verified");
       setGstMsg(res.message ?? "");
+      setGstStatus(res.data?.status ?? null);
+      setGstRegisteredName(res.data?.legalName ?? res.data?.tradeName ?? null);
     } catch (err) {
       if (id !== gstReq.current) return;
       setGstState("failed");
@@ -221,9 +272,11 @@ export default function BusinessCheckPage() {
 
   const current = stepNumber("business");
 
-  const Ok = ({ title, detail }: { title: string; detail: string }) => (
-    <div className="gst-result ok">
-      <span style={{ color: "var(--success)" }}><Check size={16} strokeWidth={3} /></span>
+  const Ok = ({ title, detail, warn }: { title: string; detail: string; warn?: boolean }) => (
+    <div className={`gst-result ${warn ? "warn" : "ok"}`}>
+      <span style={{ color: warn ? "var(--warning)" : "var(--success)" }}>
+        {warn ? <AlertCircle size={16} /> : <Check size={16} strokeWidth={3} />}
+      </span>
       <div className="stack" style={{ ["--g" as string]: "2px" }}>
         <strong className="small">{title}</strong>
         {detail && <span className="tiny muted">{detail}</span>}
@@ -241,13 +294,31 @@ export default function BusinessCheckPage() {
     if (key === "gstin") {
       if (gstState === "checking") return <Wait what="the GST network" />;
       if (gstState === "failed") return <Fail msg={gstMsg} />;
-      if (gstState === "verified") return <Ok title={`${company} · Active`} detail={gstMsg || "Verified with the GST network"} />;
+      if (gstState === "verified") {
+        const matchLabel = gstNameMatch === null ? "Verified" : gstNameMatch ? "Name matches" : "Name does not match";
+        return (
+          <Ok
+            title={gstStatus ? `${matchLabel} · ${gstStatus}` : matchLabel}
+            detail={gstMsg || "Verified with the GST network"}
+            warn={gstNameMatch === false}
+          />
+        );
+      }
       return null;
     }
     if (key === "cin") {
       if (cinState === "checking") return <Wait what="MCA21" />;
       if (cinState === "failed") return <Fail msg={cinMsg} />;
-      if (cinState === "verified") return <Ok title={`${company} · Active on MCA21`} detail={cinMsg} />;
+      if (cinState === "verified") {
+        const matchLabel = cinNameMatch === null ? "Verified" : cinNameMatch ? "Name matches" : "Name does not match";
+        return (
+          <Ok
+            title={cinStatus ? `${matchLabel} · ${cinStatus} on MCA21` : `${matchLabel} on MCA21`}
+            detail={cinMsg}
+            warn={cinNameMatch === false}
+          />
+        );
+      }
       return null;
     }
     if (!pan) return null;
@@ -330,12 +401,19 @@ export default function BusinessCheckPage() {
                         setGst(v.replace(/-/g, ""));
                         setGstState("idle");
                         setGstMsg("");
+                        setGstStatus(null);
+                        // Without this, a new GSTIN whose live check comes back with no name
+                        // (nulled on a non-passed outcome, or a successful check that just
+                        // returns none) would keep showing a verdict for the PREVIOUS GSTIN.
+                        setGstRegisteredName(null);
                         if (v.length === 15) void runGst(v);
                         return;
                       }
                       setCin(v);
                       setCinState("idle");
                       setCinMsg("");
+                      setCinStatus(null);
+                      setMcaRegisteredName(null);
                       if (v.length === 21) void runCin(v);
                     }}
                     onBlur={() => {
@@ -352,7 +430,7 @@ export default function BusinessCheckPage() {
             <div className="banner info">
               <ShieldCheck size={16} />
               <span className="grow small">
-                The name on these records must match <strong>{String(data.legalName ?? "") || "your company"}</strong>. If it
+                The name on these records must match <strong>{declaredCompanyName || "your company"}</strong>. If it
                 doesn’t, we’ll ask you to explain during review.
               </span>
             </div>
