@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { AlertCircle, ArrowLeft, Check, ShieldCheck } from "lucide-react";
 import { ONBOARDING_STEPS, stepNumber } from "@/lib/onboarding-steps";
 import { useOnboarding } from "@/components/onboarding/OnboardingProvider";
-import { verifyCin, verifyGst } from "@/services/auth.service";
+import { verifyCin, verifyGst, verifyPan } from "@/services/auth.service";
 import { getBusinessCheck, saveBusinessCheck } from "@/services/user.service";
 import { CIN_REGEX, GST_REGEX, PAN_REGEX } from "@/lib/validation";
 import { ERROR_MESSAGES } from "@/lib/messages";
@@ -52,12 +52,13 @@ const namesMatch = (a: string, b: string) => !!a && !!b && normalizeName(a) === 
  * Step 3: "Check your business". Which data points are asked depends on the role.
  *
  * - Business owner: GSTIN + CIN, both required and verified live (GST network / MCA21).
- * - Founder: CIN (verified against MCA) + PAN.
+ * - Founder: CIN (verified against MCA) + PAN (verified live against the Income Tax database).
  * - Investor: PAN + optional fund CIN.
  *
- * PAN has no verification endpoint, so it is format-checked only and carried to the Documents
- * screen, which prefills the PAN number from it. PUT /business-check stores whatever the role
- * asks for (GSTIN/CIN on the company, PAN in the KYC record).
+ * PAN is checked live the same way GSTIN/CIN are (App Design S03) — a PAN outside the backend's
+ * dev-phase allowlist still gets a live round trip, just resolves to a neutral "format valid,
+ * pending review" result rather than a real SurePass call. PUT /business-check stores whatever
+ * the role asks for (GSTIN/CIN on the company, PAN in the KYC record).
  */
 export default function BusinessCheckPage() {
   const { data, setData, goNext } = useOnboarding();
@@ -78,6 +79,10 @@ export default function BusinessCheckPage() {
   const [cinMsg, setCinMsg] = useState("");
   const [cinStatus, setCinStatus] = useState<string | null>(null);
   const [pan, setPan] = useState(String(data.panNumber ?? ""));
+  const [panState, setPanState] = useState<CheckState>("idle");
+  const [panMsg, setPanMsg] = useState("");
+  const [panRegisteredName, setPanRegisteredName] = useState<string | null>(null);
+  const panReq = useRef(0);
   const cinReq = useRef(0);
 
   // The government-registered name for whatever GSTIN/CIN is currently in the field — from a live
@@ -122,6 +127,13 @@ export default function BusinessCheckPage() {
           }
         }
         if (saved.pan_number) setPan((cur) => cur || saved.pan_number!);
+        // pan_registered_name is only ever set by a genuine SurePass pass (never on the
+        // neutral "pending review" path), so its presence means this PAN was already live-
+        // checked and resolved — safe to show as verified without re-billing the vendor.
+        if (saved.pan_registered_name) {
+          setPanState((cur) => (cur === "idle" ? "verified" : cur));
+          setPanRegisteredName(saved.pan_registered_name);
+        }
       })
       .catch(() => {
         /* nothing saved yet, or offline: the local draft is enough */
@@ -145,22 +157,26 @@ export default function BusinessCheckPage() {
     () => (declaredCompanyName && mcaRegisteredName ? namesMatch(mcaRegisteredName, declaredCompanyName) : null),
     [declaredCompanyName, mcaRegisteredName],
   );
+  const panNameMatch = useMemo(
+    () => (personName && panRegisteredName ? namesMatch(panRegisteredName, personName) : null),
+    [personName, panRegisteredName],
+  );
 
   const cinOptional = role === "investor";
-  const panValid = PAN_REGEX.test(pan);
   const cinOk = cinState === "verified" || (cinOptional && !cin);
   const gstOk = gstState === "verified";
-  const busy = cinState === "checking" || gstState === "checking";
+  const panOk = panState === "verified";
+  const busy = cinState === "checking" || gstState === "checking" || panState === "checking";
   // A business owner is not asked for a PAN: the company PAN is characters 3-12 of the verified GSTIN, saved with it
   // so the Documents step does not need a PAN field.
   const gstPan = gstOk ? gst.trim().toUpperCase().slice(2, 12) : "";
-  const canContinue = (!isB2B || gstOk) && cinOk && (isB2B || panValid) && !busy;
+  const canContinue = (!isB2B || gstOk) && cinOk && (isB2B || panOk) && !busy;
 
   const missing: string[] = [];
   for (const s of specs) {
     if (s.key === "gstin" && !gstOk) missing.push("GSTIN");
     if (s.key === "cin" && !cinOk) missing.push("CIN or LLPIN");
-    if (s.key === "pan" && !panValid) missing.push("Your PAN");
+    if (s.key === "pan" && !panOk) missing.push("Your PAN");
   }
   const missingText = missing.length ? `Still needed: a verified ${missing.join(" and ")}.` : "";
 
@@ -219,6 +235,34 @@ export default function BusinessCheckPage() {
       if (id !== gstReq.current) return;
       setGstState("failed");
       setGstMsg((err as ApiError).message ?? ERROR_MESSAGES.GST_VERIFICATION_FAILED);
+    }
+  };
+
+  const runPan = async (raw: string) => {
+    const value = raw.trim().toUpperCase();
+    if (!value) {
+      setPanState("idle");
+      setPanMsg("");
+      return;
+    }
+    if (!PAN_REGEX.test(value)) {
+      setPanState("failed");
+      setPanMsg(PAN_ERROR);
+      return;
+    }
+    const id = ++panReq.current;
+    setPanState("checking");
+    try {
+      const res = await verifyPan({ pan: value });
+      if (id !== panReq.current) return;
+      if (!res.data?.verified) throw { message: res.message ?? ERROR_MESSAGES.PAN_VERIFICATION_FAILED } as ApiError;
+      setPanState("verified");
+      setPanMsg(res.message ?? "");
+      setPanRegisteredName(res.data?.registeredName ?? null);
+    } catch (err) {
+      if (id !== panReq.current) return;
+      setPanState("failed");
+      setPanMsg((err as ApiError).message ?? ERROR_MESSAGES.PAN_VERIFICATION_FAILED);
     }
   };
 
@@ -321,9 +365,19 @@ export default function BusinessCheckPage() {
       }
       return null;
     }
-    if (!pan) return null;
-    if (!panValid) return pan.length === 10 ? <Fail msg={PAN_ERROR} /> : null;
-    return <Ok title={`PAN format valid${personName ? ` · ${personName}` : ""}`} detail="The name is matched against the PAN record during review." />;
+    if (panState === "checking") return <Wait what="the Income Tax database" />;
+    if (panState === "failed") return <Fail msg={panMsg} />;
+    if (panState === "verified") {
+      const matchLabel = panNameMatch === null ? "Verified" : panNameMatch ? "Name matches" : "Name does not match";
+      return (
+        <Ok
+          title={panRegisteredName ? `${matchLabel} · ${panRegisteredName}` : matchLabel}
+          detail={panMsg || "Verified against the Income Tax database"}
+          warn={panNameMatch === false}
+        />
+      );
+    }
+    return null;
   };
 
   const valueOf = (key: FieldKey) =>
@@ -394,7 +448,12 @@ export default function BusinessCheckPage() {
                     onChange={(e) => {
                       const v = e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "");
                       if (s.key === "pan") {
-                        setPan(v.replace(/-/g, ""));
+                        const next = v.replace(/-/g, "");
+                        setPan(next);
+                        setPanState("idle");
+                        setPanMsg("");
+                        setPanRegisteredName(null);
+                        if (next.length === 10) void runPan(next);
                         return;
                       }
                       if (s.key === "gstin") {
@@ -419,6 +478,7 @@ export default function BusinessCheckPage() {
                     onBlur={() => {
                       if (s.key === "cin" && cin && cinState === "idle") void runCin(cin);
                       if (s.key === "gstin" && gst && gstState === "idle") void runGst(gst);
+                      if (s.key === "pan" && pan && panState === "idle") void runPan(pan);
                     }}
                   />
                   <p className="msg">{s.hint}</p>
