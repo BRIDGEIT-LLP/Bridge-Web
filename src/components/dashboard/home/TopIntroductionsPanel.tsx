@@ -4,8 +4,16 @@ import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Avatar } from "@/components/ui/Avatar";
 import { companyInitials, formatLocation } from "@/lib/explore-format";
+import { useShownOnce } from "@/lib/useShownOnce";
+import { logMatchEvent } from "@/services/explore.service";
 import { avatarColorClass } from "./avatar-color";
 import type { ExploreMatch } from "@/types/api.types";
+
+/** A row that reports its introduction as shown once it has really been on screen. */
+function ShownRow({ match, position, children }: { match: ExploreMatch; position: number; children: React.ReactNode }) {
+  const shownRef = useShownOnce<HTMLLIElement>(() => logMatchEvent(match, "shown", position));
+  return <li ref={shownRef}>{children}</li>;
+}
 
 /** S10 "Top introductions for you" panel — the user's top 3 AI matches, as a
  *  vertical list of rows (name, role/company/location, lead-with-the-reason
@@ -36,12 +44,12 @@ export function TopIntroductionsPanel({ matches }: { matches: ExploreMatch[] }) 
         </p>
       ) : (
         <ul className="mt-3 flex flex-col divide-y divide-outline-variant/30">
-          {matches.map((match) => {
+          {matches.map((match, index) => {
             const fullName = [match.first_name, match.last_name].filter(Boolean).join(" ").trim();
             const location = formatLocation(match.country, match.continent);
             const displayName = fullName || match.organization_name;
             return (
-              <li key={match.profileId}>
+              <ShownRow key={match.profileId} match={match} position={index + 1}>
                 <Link
                   href="/dashboard/explore"
                   className="flex items-start gap-3 py-3 transition-colors hover:bg-surface-container/60"
@@ -70,7 +78,7 @@ export function TopIntroductionsPanel({ matches }: { matches: ExploreMatch[] }) 
                     <p className="text-[10px] text-on-surface-variant">fit</p>
                   </div>
                 </Link>
-              </li>
+              </ShownRow>
             );
           })}
         </ul>

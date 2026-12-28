@@ -252,7 +252,8 @@ export function DashboardNavbar({ onMenuClick }: { onMenuClick?: () => void }) {
     // The Members and Verification Queue screens have their own in-page search (or none,
     // per their design) — the global member-search box isn't part of either mockup there.
     const hideGlobalSearch =
-        pathname?.startsWith("/dashboard/members") || pathname?.startsWith("/dashboard/verification-queue");
+        pathname?.startsWith("/dashboard/members") || pathname?.startsWith("/dashboard/verification-queue") ||
+        pathname?.startsWith("/dashboard/introductions");
 
     return (
         <header className="flex h-16 shrink-0 items-center gap-2 border-b border-outline-variant/30 bg-surface-container-lowest px-3 sm:px-4 lg:px-6 xl:grid xl:grid-cols-[1fr_3fr_1fr]">

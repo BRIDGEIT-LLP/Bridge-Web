@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import { Input } from "@/components/ui/input";
+import { MatchingExportCard } from "@/components/dashboard/matching-engine/MatchingExportCard";
 import { AsyncState } from "@/components/ui/AsyncState";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { isStaffRole } from "@/lib/roles";
@@ -33,6 +34,13 @@ const SIGNAL_CHIP: Record<string, { label: string; text: string; bg: string }> =
   irrelevant_flag:  { label: "Irrelevant Flag",  text: "#B91C1C", bg: "#FEE2E2" },
   interested_flag:  { label: "Interested",       text: "#15803D", bg: "#DCFCE7" },
   profile_viewed:   { label: "Profile Viewed",   text: "#0369A1", bg: "#E0F2FE" },
+  shown:            { label: "Shown",            text: "#374151", bg: "#F3F4F6" },
+  unskipped:        { label: "Skip Undone",      text: "#374151", bg: "#F3F4F6" },
+  connection_accepted: { label: "Request Accepted", text: "#15803D", bg: "#DCFCE7" },
+  connection_declined: { label: "Request Declined", text: "#B91C1C", bg: "#FEE2E2" },
+  first_response:   { label: "First Response",   text: "#0369A1", bg: "#E0F2FE" },
+  no_reply:         { label: "No Reply (7 days)", text: "#B45309", bg: "#FEF3C7" },
+  document_opened:  { label: "Document Opened",  text: "#6D28D9", bg: "#EDE9FE" },
   deal_room_opened: { label: "Deal Room Opened", text: "#6D28D9", bg: "#EDE9FE" },
 };
 
@@ -364,6 +372,8 @@ export default function MatchingEngineDashboardPage() {
                 </div>
               </Card>
             )}
+
+            <MatchingExportCard />
 
             {/* ── 6. Zero-Engagement Profiles (FRD: profiles with zero matches) ── */}
             <div>

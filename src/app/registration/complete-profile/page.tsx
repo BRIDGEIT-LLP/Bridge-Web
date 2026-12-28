@@ -1340,7 +1340,10 @@ export default function CompleteProfilePage() {
             <button className="btn secondary" type="button" onClick={() => void saveDraft()}>
               Save as draft
             </button>
+            {/* The key gives each tab its own button. Reusing one turned it into a submit button during the click
+                that opens the second tab, so the empty tab was submitted and showed errors straight away. */}
             <button
+              key={tab}
               className="btn primary"
               type={tab === "about" ? "button" : "submit"}
               onClick={tab === "about" ? () => setTab("role") : undefined}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Modal } from "@/components/modal/Modal";
@@ -12,13 +12,21 @@ import { useSenderIdentity } from "@/components/dashboard/connections/sender-ide
 import { companyInitials, matchIntent, prettyTag, ROLE_GRADIENT, ROLE_LABEL } from "@/lib/explore-format";
 import { normalizeRole } from "@/lib/roles";
 import { fetchExploreMatches, logMatchEvent, markNotRelevant, type ExploreScope } from "@/services/explore.service";
-import type { ExploreMatch } from "@/types/api.types";
+import type { ExploreMatch, NotRelevantReason } from "@/types/api.types";
 
 /**
  * Explore → "Introductions". One scrollable list of rule-based matches from
  * `GET /matching`, with client-side search / filters / sort over that list.
  * Skipping a card hides it for this visit only; card actions are logged as matching events.
  */
+
+const NOT_RELEVANT_REASONS: { value: NotRelevantReason; label: string }[] = [
+  { value: "sector", label: "Wrong sector" },
+  { value: "location", label: "Wrong location" },
+  { value: "size_or_stage", label: "Wrong size or stage" },
+  { value: "already_know", label: "Already know them" },
+  { value: "other", label: "Something else" },
+];
 
 type SortKey = "fit" | "newest" | "name";
 
@@ -53,6 +61,7 @@ export function ExploreView() {
   const [liked, setLiked] = useState<Set<string>>(new Set());
   // The suggestion awaiting "Not relevant" confirmation.
   const [removeTarget, setRemoveTarget] = useState<ExploreMatch | null>(null);
+  const [removeReason, setRemoveReason] = useState<NotRelevantReason | null>(null);
   const [removing, setRemoving] = useState(false);
 
   const [proposalRecipient, setProposalRecipient] = useState<ProposalRecipient | null>(null);
@@ -118,6 +127,18 @@ export function ExploreView() {
 
   const used = Math.max(limit.total - limit.remaining, 0);
 
+  /** Place of a card in the list as filtered and sorted now, from 1; undefined when it is not listed. */
+  const positionOf = (m: ExploreMatch) => visible.indexOf(m) + 1 || undefined;
+
+  // One showing per card per visit: filtering, sorting or reloading the list does not count again.
+  const shownThisVisit = useRef(new Set<string>());
+  const handleShown = (m: ExploreMatch) => {
+    const key = m.suggestionId ?? `${m.profileId}:${m.roleId}`;
+    if (shownThisVisit.current.has(key)) return;
+    shownThisVisit.current.add(key);
+    logMatchEvent(m, "shown", positionOf(m));
+  };
+
   const handleConnect = (m: ExploreMatch) =>
     setProposalRecipient({
       id: m.profileId,
@@ -128,10 +149,12 @@ export function ExploreView() {
       role: normalizeRole(m.role),
       rationale: m.rationale,
       matchPercentage: m.compatibility,
+      suggestionId: m.suggestionId,
+      displayedPosition: positionOf(m),
     });
 
   const handleViewProfile = (m: ExploreMatch) => {
-    logMatchEvent(m, "profile_viewed");
+    logMatchEvent(m, "profile_viewed", positionOf(m));
     // The same profile page the Requests screen opens. Fit and reasons travel along because
     // there is no connection yet to read them from.
     const query = new URLSearchParams({
@@ -141,12 +164,16 @@ export function ExploreView() {
       fit: String(m.compatibility),
       why: m.rationale ?? "",
     });
+    // So a request sent from the profile page still belongs to this card.
+    const position = positionOf(m);
+    if (m.suggestionId) query.set("suggestion", m.suggestionId);
+    if (position) query.set("position", String(position));
     router.push(`/dashboard/profile/${m.profileId}?${query}`);
   };
 
   const handleSkip = (m: ExploreMatch) => {
     setSkipped((prev) => new Set(prev).add(m.profileId));
-    logMatchEvent(m, "skipped");
+    logMatchEvent(m, "skipped", positionOf(m));
   };
 
   const handleUndoSkip = (m: ExploreMatch) => {
@@ -155,25 +182,29 @@ export function ExploreView() {
       next.delete(m.profileId);
       return next;
     });
-    logMatchEvent(m, "unskipped");
+    // Its place in the Skipped list, which is where it is on screen.
+    logMatchEvent(m, "unskipped", skippedMatches.indexOf(m) + 1 || undefined);
   };
 
   const handleLike = (m: ExploreMatch) => {
     if (liked.has(m.profileId)) return;
     setLiked((prev) => new Set(prev).add(m.profileId));
-    logMatchEvent(m, "interested_flag");
+    logMatchEvent(m, "interested_flag", positionOf(m));
   };
 
-  const closeRemove = useCallback(() => setRemoveTarget(null), []);
+  const closeRemove = useCallback(() => {
+    setRemoveTarget(null);
+    setRemoveReason(null);
+  }, []);
 
   const handleNotRelevant = async () => {
     const target = removeTarget;
     if (!target) return;
     setRemoving(true);
     try {
-      await markNotRelevant(target);
+      await markNotRelevant(target, positionOf(target), removeReason);
       setMatches((prev) => prev.filter((m) => !(m.profileId === target.profileId && m.roleId === target.roleId)));
-      setRemoveTarget(null);
+      closeRemove();
     } catch {
       toast.error("Couldn't mark this profile as not relevant. Please try again.");
     } finally {
@@ -308,6 +339,7 @@ export function ExploreView() {
               <IntroductionCard
                 key={match.profileId}
                 match={match}
+                onShown={handleShown}
                 onConnect={handleConnect}
                 liked={liked.has(match.profileId)}
                 onViewProfile={handleViewProfile}
@@ -384,6 +416,27 @@ export function ExploreView() {
         <p className="text-sm text-on-surface-variant">
           We won&apos;t introduce you to this member again. This also tells us what to look for less often.
         </p>
+        <p id="not-relevant-reason" className="mt-4 text-sm font-semibold text-on-surface">
+          Why? <span className="font-normal text-on-surface-variant">(optional)</span>
+        </p>
+        <div role="group" aria-labelledby="not-relevant-reason" className="mt-2 flex flex-wrap gap-2">
+          {NOT_RELEVANT_REASONS.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={removeReason === value}
+              disabled={removing}
+              onClick={() => setRemoveReason((current) => (current === value ? null : value))}
+              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                removeReason === value
+                  ? "border-primary bg-primary text-on-primary"
+                  : "border-outline-variant/50 text-on-surface hover:bg-surface-container"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </Modal>
 
       {proposalRecipient && (

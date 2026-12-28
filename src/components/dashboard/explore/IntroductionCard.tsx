@@ -11,6 +11,7 @@ import {
   prettyTag,
   rationaleReasons,
 } from "@/lib/explore-format";
+import { useShownOnce } from "@/lib/useShownOnce";
 import type { ExploreMatch } from "@/types/api.types";
 
 /**
@@ -20,6 +21,7 @@ import type { ExploreMatch } from "@/types/api.types";
 export function IntroductionCard({
   match,
   liked,
+  onShown,
   onConnect,
   onViewProfile,
   onSkip,
@@ -28,6 +30,8 @@ export function IntroductionCard({
 }: {
   match: ExploreMatch;
   liked: boolean;
+  /** The card has really been on screen, not just rendered. */
+  onShown: (match: ExploreMatch) => void;
   onConnect: (match: ExploreMatch) => void;
   onViewProfile: (match: ExploreMatch) => void;
   onSkip: (match: ExploreMatch) => void;
@@ -41,9 +45,10 @@ export function IntroductionCard({
   const intent = matchIntent(match);
   const sectors = (match.primary_sector ?? []).slice(0, 3);
   const reasons = rationaleReasons(match.rationale);
+  const shownRef = useShownOnce<HTMLElement>(() => onShown(match));
 
   return (
-    <article className="flex flex-col rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5">
+    <article ref={shownRef} className="flex flex-col rounded-2xl border border-outline-variant/40 bg-surface-container-lowest p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5">
       {/* Header: avatar · identity · fit */}
       <div className="flex items-start gap-3">
         <Avatar photoKey={match.profile_photo} alt={title} className="size-10 shrink-0 rounded-full">

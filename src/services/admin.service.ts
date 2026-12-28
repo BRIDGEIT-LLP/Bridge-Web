@@ -27,7 +27,13 @@ import type {
   UserLimitConfig,
   UpdateUserLimitConfigPayload,
   UserSuspensionPayload,
+  AdminIntroduction,
+  AdminIntroductionList,
+  IntroductionOutcomeField,
   MatchingEngineStats,
+  MatchingExportChecks,
+  MatchingExportRange,
+  MatchingExportSummary,
   VerificationCheckStatus,
   VerificationQueueListItem,
   VerificationQueueDetail,
@@ -755,6 +761,52 @@ export async function setAdminStatus(
       ? API_ENDPOINTS.ADMIN_ACCOUNT_SUSPEND(id)
       : API_ENDPOINTS.ADMIN_ACCOUNT_ACTIVATE(id);
   await api.patch(url, { reason });
+}
+
+export async function fetchIntroductions(params: {
+  status?: string;
+  search?: string;
+  page: number;
+  limit: number;
+}): Promise<AdminIntroductionList> {
+  const { data } = await api.get<{ data: AdminIntroductionList }>(API_ENDPOINTS.ADMIN_INTRODUCTIONS, { params });
+  return data.data;
+}
+
+/** Saves one answer (null clears it). The other one is left as it is. */
+export async function saveIntroductionOutcome(
+  connectionId: number,
+  field: IntroductionOutcomeField,
+  value: boolean | null,
+): Promise<Pick<AdminIntroduction, IntroductionOutcomeField>> {
+  const { data } = await api.put<{ data: Pick<AdminIntroduction, IntroductionOutcomeField> }>(
+    API_ENDPOINTS.ADMIN_INTRODUCTION_OUTCOME(connectionId),
+    { [field]: value },
+  );
+  return data.data;
+}
+
+export async function fetchMatchingExportSummary(range: MatchingExportRange): Promise<MatchingExportSummary> {
+  const { data } = await api.get<{ data: MatchingExportSummary }>(API_ENDPOINTS.ADMIN_MATCHING_EXPORT_SUMMARY, { params: range });
+  return data.data;
+}
+
+export async function runMatchingExportChecks(range: MatchingExportRange): Promise<MatchingExportChecks> {
+  const { data } = await api.get<{ data: MatchingExportChecks }>(API_ENDPOINTS.ADMIN_MATCHING_EXPORT_CHECKS, { params: range });
+  return data.data;
+}
+
+/** Download the matching data as CSV. Same fetch-as-Blob-then-object-URL pattern as `downloadInvoicePdf`. */
+export async function downloadMatchingExport(range: MatchingExportRange): Promise<void> {
+  const res = await api.get(API_ENDPOINTS.ADMIN_MATCHING_EXPORT, { params: range, responseType: "blob" });
+  const url = URL.createObjectURL(res.data as Blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `matching-export-${range.from || "start"}-to-${range.to || new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 export async function fetchMatchingEngineStats(): Promise<MatchingEngineStats> {

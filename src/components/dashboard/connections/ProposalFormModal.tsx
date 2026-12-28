@@ -34,6 +34,9 @@ export interface ProposalRecipient {
   rationale?: string | null;
   /** The engine's compatibility score (0–100) for this profile, forwarded with the request. */
   matchPercentage?: number | null;
+  /** The introduction card this request comes from, and its place on screen (from 1). */
+  suggestionId?: string | null;
+  displayedPosition?: number;
 }
 
 interface ProposalFormModalProps {
@@ -89,6 +92,8 @@ export function ProposalFormModal({ open, onClose, recipient, sender, onSent, re
         bussinessIntent: [values.intent],
         ...(recipient.rationale?.trim() ? { matchRationale: recipient.rationale.trim() } : {}),
         ...(fit != null ? { matchPercentage: fit } : {}),
+        ...(recipient.suggestionId ? { suggestionId: recipient.suggestionId } : {}),
+        ...(recipient.displayedPosition ? { displayedPosition: recipient.displayedPosition } : {}),
       });
       toast.success("Introduction request sent.");
       onSent?.();

@@ -985,6 +985,8 @@ export interface ExploreMatch {
   primary_sector: string[];
   /** AI-generated explanation of why this profile was matched. */
   rationale?: string | null;
+  /** Server record of this suggestion, sent back with every card action. Null if it could not be saved. */
+  suggestionId?: string | null;
   linkedin_profile_url?: string | null;
   linkedin_url?: string | null;
   company_website_url?: string | null;
@@ -1128,6 +1130,9 @@ export interface SendConnectionRequestPayload {
   matchRationale?: string;
   /** Matching-engine compatibility (0–100) shown on the Explore card; stored with the request. */
   matchPercentage?: number;
+  /** The introduction card the request was sent from, and its place on screen (from 1). */
+  suggestionId?: string;
+  displayedPosition?: number;
 }
 
 /** Response from POST /api/v1/connection. */
@@ -1638,7 +1643,58 @@ export interface MatchingEngineAlgorithmDistribution {
  
 /** Card actions the client reports to POST /matching/events. `connection_sent` is
  *  logged by the server when the request is created. */
-export type MatchCardAction = "skipped" | "unskipped" | "irrelevant_flag" | "interested_flag" | "profile_viewed";
+export type MatchCardAction = "shown" | "skipped" | "unskipped" | "irrelevant_flag" | "interested_flag" | "profile_viewed";
+
+/** Optional reason sent with `irrelevant_flag`. Same codes as IRRELEVANT_REASONS on the server. */
+export type NotRelevantReason = "sector" | "location" | "size_or_stage" | "already_know" | "other";
+
+export interface AdminIntroductionParty {
+  name: string | null;
+  company: string | null;
+  role: string | null;
+}
+
+/** One connection request on the admin Introductions page. */
+export interface AdminIntroduction {
+  connectionId: number;
+  status: string;
+  requestedAt: string;
+  acceptedAt: string | null;
+  matchPercentage: number | null;
+  requester: AdminIntroductionParty;
+  recipient: AdminIntroductionParty;
+  /** null = not recorded */
+  meetingHeld: boolean | null;
+  progressed: boolean | null;
+  outcomeUpdatedAt: string | null;
+  outcomeUpdatedBy: string | null;
+}
+
+export interface AdminIntroductionList {
+  introductions: AdminIntroduction[];
+  total: number;
+}
+
+export type IntroductionOutcomeField = "meetingHeld" | "progressed";
+
+/** Dates (YYYY-MM-DD, both included) an introduction was first shown on; empty = no limit. */
+export interface MatchingExportRange {
+  from: string;
+  to: string;
+}
+
+export interface MatchingExportSummary {
+  rows: number;
+  requestsWithoutSuggestion: number;
+  /** Per day, today first. null = the server could not read the counts. */
+  failedSaves: { day: string; count: number }[] | null;
+}
+
+export interface MatchingExportChecks {
+  /** Rows per outcome; `not_settled` are those shown less than 30 days ago. */
+  outcomes: Record<string, number>;
+  checks: { key: string; label: string; actual: number; expected: number; ok: boolean }[];
+}
 
 export interface MatchingEngineBehavioralSignal {
   /** 'skipped' | 'irrelevant_flag' | 'interested_flag' | 'profile_viewed' | 'connection_sent' | 'deal_room_opened' */

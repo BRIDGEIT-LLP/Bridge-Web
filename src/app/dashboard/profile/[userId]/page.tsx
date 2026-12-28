@@ -165,6 +165,9 @@ function UserProfilePageContent() {
   // Sent by the Introductions list, where no connection holds the fit and reasons yet.
   const suggestedFit = searchParams.get("fit") ? Number(searchParams.get("fit")) : undefined;
   const suggestedReason = searchParams.get("why") || undefined;
+  // The introduction card this page was opened from, so a request sent here is linked to it.
+  const suggestionId = searchParams.get("suggestion") || undefined;
+  const displayedPosition = Number(searchParams.get("position")) || undefined;
   const canOfferConnect = !isStaffRole(viewerRole);
 
   const [profile, setProfile] = useState<ViewedUserProfile | null>(null);
@@ -487,6 +490,8 @@ function UserProfilePageContent() {
             role,
             rationale: suggestedReason,
             matchPercentage: suggestedFit,
+            suggestionId,
+            displayedPosition,
           }}
           sender={sender}
           onSent={() => {

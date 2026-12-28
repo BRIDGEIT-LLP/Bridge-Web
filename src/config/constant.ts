@@ -4,7 +4,8 @@ const BASE = "/api/v1";
 /** Path prefix per API group — change/add groups here. */
 const AUTH = `${BASE}/auth`;
 const ADMIN_AUTH = `${BASE}/admin/auth`;
-const SUPERADMIN_AUTH = `${BASE}/superadmin/auth`;
+// The server signs both kinds of admin in through the same endpoints; it has no /superadmin path.
+const SUPERADMIN_AUTH = ADMIN_AUTH;
 const FILE = `${BASE}/file`;
 const USERS = `${BASE}/users`;
 const SESSIONS = `${BASE}/sessions`;
@@ -177,8 +178,16 @@ export const API_ENDPOINTS = {
   ADMIN_FAQ_CREATE: `${ADMIN}/faqs`,
   // Update an existing FAQ by id. PUT. Body: { question?, answer?, is_active? }.
   ADMIN_FAQ_UPDATE: (id: string) => `${ADMIN}/faqs/${id}`,
+  // Introductions with their outcome (GET, query: status, search, page, limit).
+  ADMIN_INTRODUCTIONS: `${ADMIN}/introductions`,
+  // Record an outcome (PUT, body: { meetingHeld?, progressed? }, each true, false or null).
+  ADMIN_INTRODUCTION_OUTCOME: (connectionId: number) => `${ADMIN}/introductions/${connectionId}/outcome`,
   // Matching Engine Dashboard stats (GET).
   ADMIN_MATCHING_ENGINE_STATS: `${ADMIN}/matching-engine/stats`,
+  // Matching data as CSV, its row counts, and its checks (GET, query: from, to as YYYY-MM-DD).
+  ADMIN_MATCHING_EXPORT: `${ADMIN}/matching-engine/export`,
+  ADMIN_MATCHING_EXPORT_SUMMARY: `${ADMIN}/matching-engine/export/summary`,
+  ADMIN_MATCHING_EXPORT_CHECKS: `${ADMIN}/matching-engine/export/checks`,
 
   // ----- Super Admin: System Management -----
   // One endpoint pair (GET to fetch, PUT to save) per card on the screen — each section

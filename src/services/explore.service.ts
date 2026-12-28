@@ -1,6 +1,6 @@
 import { api } from "@/lib/axios";
 import { API_ENDPOINTS } from "@/config/constant";
-import type { ExploreMatch, ExploreMatchesResponse, MatchCardAction } from "@/types/api.types";
+import type { ExploreMatch, ExploreMatchesResponse, MatchCardAction, NotRelevantReason } from "@/types/api.types";
 
 /**
  * Explore data — the Matching Engine results powering the swipe deck + grid.
@@ -46,20 +46,28 @@ export async function fetchExploreMatches(scope: ExploreScope = "flexible"): Pro
   };
 }
 
+/** Which stored suggestion an event is about, and the card's place on screen (from 1). */
+const suggestionFields = (match: ExploreMatch, position?: number) => ({
+  ...(match.suggestionId ? { suggestionId: match.suggestionId } : {}),
+  ...(position ? { displayedPosition: position } : {}),
+});
+
 /** Mark a suggestion "Not relevant" so it is never recommended again. Rejects if it wasn't saved. */
-export async function markNotRelevant(match: ExploreMatch): Promise<void> {
+export async function markNotRelevant(match: ExploreMatch, position?: number, reason?: NotRelevantReason | null): Promise<void> {
   await api.post(API_ENDPOINTS.MATCHING_LOG_EVENT, {
     matchProfileId: match.profileId,
     matchRoleId: match.roleId,
     action: "irrelevant_flag",
     compatibilityScore: match.compatibility,
     matchSector: match.primary_sector?.[0] ?? null,
+    ...suggestionFields(match, position),
+    ...(reason ? { irrelevantReason: reason } : {}),
   });
 }
 
 /** Log a card action for matching analytics. Fire-and-forget: never blocks or
  *  interrupts the user, so failures are ignored. */
-export function logMatchEvent(match: ExploreMatch, action: MatchCardAction): void {
+export function logMatchEvent(match: ExploreMatch, action: MatchCardAction, position?: number): void {
   api
     .post(API_ENDPOINTS.MATCHING_LOG_EVENT, {
       matchProfileId: match.profileId,
@@ -67,6 +75,7 @@ export function logMatchEvent(match: ExploreMatch, action: MatchCardAction): voi
       action,
       compatibilityScore: match.compatibility,
       matchSector: match.primary_sector?.[0] ?? null,
+      ...suggestionFields(match, position),
     })
     .catch(() => {});
 }
