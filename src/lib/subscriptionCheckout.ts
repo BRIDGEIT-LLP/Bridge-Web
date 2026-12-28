@@ -112,9 +112,14 @@ export async function payForSubscriptionPlan(
     // actually closes, via ondismiss below or a subsequent successful handler.
     rzp.on("payment.failed", (response: unknown) => {
       settled = true;
-      const error = (response as { error?: { description?: string; reason?: string } })?.error;
+      const error = (response as {
+        error?: { description?: string; reason?: string; metadata?: { payment_id?: string } };
+      })?.error;
       const message = error?.description || error?.reason || "Payment failed. Please try again.";
-      markCheckoutFailed(order.order_id, message, true).catch(() => {});
+      // Razorpay attaches a payment id to a genuinely declined attempt (unlike a bare
+      // modal dismiss) — captured here so the backend can store it on the failed
+      // transaction for support/reconciliation against the Razorpay dashboard.
+      markCheckoutFailed(order.order_id, message, true, error?.metadata?.payment_id).catch(() => {});
       // No toast here (2026-12-14 decision) — but the caller still gets told,
       // so it can show a persistent in-page banner instead. Without this, a
       // first-time buyer or a suspended "Renew" attempt (neither has a grace
