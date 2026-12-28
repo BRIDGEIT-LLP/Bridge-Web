@@ -83,7 +83,7 @@ export function DealRoomListCard({ room, onOpen }: DealRoomListCardProps) {
             <div key={label} className="min-w-0">
               <div className="h-[3px] rounded-full" style={{ backgroundColor: reached ? BLUE : TRACK }} />
               <p
-                className={`mt-2 truncate text-xs ${current ? "font-semibold" : ""}`}
+                className={`mt-2 break-words text-[10px] leading-tight min-[400px]:text-xs sm:truncate ${current ? "font-semibold" : ""}`}
                 style={{ color: current ? BLUE : reached ? "#1A1F2B" : "#5B6472" }}
               >
                 {label}

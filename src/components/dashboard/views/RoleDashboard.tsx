@@ -31,7 +31,7 @@ export function StatGrid({ stats }: { stats: Stat[] }) {
             <Icon name={s.icon} size={24} />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm text-on-surface-variant">{s.label}</p>
+            <p className="text-sm text-on-surface-variant">{s.label}</p>
             <p className="font-headline text-2xl font-bold text-on-surface">{s.value}</p>
           </div>
         </Card>

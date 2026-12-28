@@ -215,8 +215,8 @@ export default function MembersPage() {
         >
           {/* No fixed height here — at most PAGE_SIZE rows are ever rendered (paginated
               below), so the table should size to its content, not scroll internally. */}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-separate border-spacing-0 text-left">
+          <div className="rtable-wrap overflow-x-auto">
+            <table className="rtable w-full min-w-[820px] border-separate border-spacing-0 text-left">
               <thead>
                 <tr>
                   {COLUMNS.map((col) => (
@@ -235,8 +235,8 @@ export default function MembersPage() {
                     key={u.id}
                     className="group transition-colors last:[&>td]:border-0 hover:bg-surface-container-low [&>td]:border-b [&>td]:border-outline/5"
                   >
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
+                    <td data-full="" className="px-5 py-4">
+                      <div className="flex min-w-0 items-center gap-3">
                         <Avatar photoKey={u.photoKey} alt={u.name} className="size-9 shrink-0 rounded-full">
                           <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-container text-sm font-bold text-on-primary-container">
                             {initials(u.name)}
@@ -248,17 +248,17 @@ export default function MembersPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-sm text-on-surface-variant">
+                    <td data-label="Role" className="px-5 py-4 text-sm text-on-surface-variant">
                       {internalRoleLabel(u.role)}
                     </td>
-                    <td className="px-5 py-4 text-sm text-on-surface-variant">{u.city ?? "—"}</td>
-                    <td className="px-5 py-4">
+                    <td data-label="City" className="px-5 py-4 text-sm text-on-surface-variant">{u.city ?? "—"}</td>
+                    <td data-label="Status" className="px-5 py-4">
                       <MemberStatusPill status={u.memberStatus} />
                     </td>
                     {/* Stubbed until profile-completion % is actually computed. */}
-                    <td className="px-5 py-4 text-sm text-on-surface-variant">—</td>
-                    <td className="px-5 py-4 text-sm text-on-surface-variant">{formatDate(u.joinedAt ?? undefined)}</td>
-                    <td className="py-4 pl-5 pr-8 text-right">
+                    <td data-label="Profile" className="px-5 py-4 text-sm text-on-surface-variant">—</td>
+                    <td data-label="Joined" className="px-5 py-4 text-sm text-on-surface-variant">{formatDate(u.joinedAt ?? undefined)}</td>
+                    <td data-full="actions" className="py-4 pl-5 pr-8 text-right">
                       <button
                         type="button"
                         onClick={() => setSelected(u)}

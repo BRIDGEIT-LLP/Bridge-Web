@@ -57,13 +57,13 @@ const STATUS_OPTIONS = [
 
 function KpiCard({ icon, label, value }: { icon: string; label: string; value: string | number }) {
   return (
-    <Card surface="lowest" padding="md" className="flex items-center gap-3">
+    <Card surface="lowest" padding="md" className="flex flex-col items-start gap-3 !p-4">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
         <Icon name={icon} size={20} className="text-primary" />
       </span>
-      <div className="min-w-0">
-        <p className="font-headline text-xl font-extrabold leading-none text-on-surface">{value}</p>
-        <p className="mt-1 truncate text-xs font-semibold text-on-surface-variant">{label}</p>
+      <div className="min-w-0 max-w-full">
+        <p className="break-words font-headline text-base sm:text-lg font-extrabold leading-none text-on-surface">{value}</p>
+        <p className="mt-1 text-xs font-semibold text-on-surface-variant">{label}</p>
       </div>
     </Card>
   );
@@ -222,7 +222,7 @@ export default function SubscriptionManagementPage() {
       </div>
 
       {revenue && (
-        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mb-6 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">
           <KpiCard icon="payments" label="Total revenue" value={formatInr(revenue.totalRevenue)} />
           <KpiCard icon="calendar_month" label="This month" value={formatInr(revenue.monthRevenue)} />
           <KpiCard icon="check_circle" label="Active" value={revenue.activeCount} />
@@ -270,8 +270,8 @@ export default function SubscriptionManagementPage() {
           emptyIcon="payments"
           emptyText="No subscriptions match these filters."
         >
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] border-separate border-spacing-0 text-left">
+          <div className="rtable-wrap overflow-x-auto">
+            <table className="rtable w-full min-w-[920px] border-separate border-spacing-0 text-left">
               <thead>
                 <tr>
                   {["Member", "Plan", "Status", "Renews / ends", "Auto-renew", ""].map((label) => (
@@ -287,19 +287,19 @@ export default function SubscriptionManagementPage() {
               <tbody>
                 {pageRows.map((s) => (
                   <tr key={s.id} className="group transition-colors hover:bg-surface-container-low [&>td]:border-b [&>td]:border-outline/5 last:[&>td]:border-0">
-                    <td className="px-5 py-4 pl-8">
-                      <p className="truncate text-sm font-bold text-on-surface">{s.userName ?? "—"}</p>
+                    <td data-full="stack" className="px-5 py-4 pl-8">
+                      <p className="text-sm font-bold text-on-surface">{s.userName ?? "—"}</p>
                       <p className="truncate text-xs text-on-surface-variant">{s.email ?? s.organizationName ?? "—"}</p>
                     </td>
-                    <td className="px-5 py-4 text-sm text-on-surface-variant">{s.planName ?? "—"}</td>
-                    <td className="px-5 py-4">
+                    <td data-label="Plan" className="px-5 py-4 text-sm text-on-surface-variant">{s.planName ?? "—"}</td>
+                    <td data-label="Status" className="px-5 py-4">
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${STATUS_STYLES[s.status] ?? "bg-surface-container-high text-on-surface-variant"}`}>
                         {s.status}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-sm text-on-surface-variant">{s.endDate}</td>
-                    <td className="px-5 py-4 text-sm text-on-surface-variant">{s.autoRenew ? "On" : "Off"}</td>
-                    <td className="py-4 pr-8 pl-5 text-right">
+                    <td data-label="Renews / ends" className="px-5 py-4 text-sm text-on-surface-variant">{s.endDate}</td>
+                    <td data-label="Auto-renew" className="px-5 py-4 text-sm text-on-surface-variant">{s.autoRenew ? "On" : "Off"}</td>
+                    <td data-full="actions" className="py-4 pr-8 pl-5 text-right">
                       <div className="flex justify-end gap-1">
                         <button
                           type="button"
@@ -342,8 +342,8 @@ export default function SubscriptionManagementPage() {
         {referralCredits.length === 0 ? (
           <p className="p-6 text-center text-sm text-on-surface-variant">No referral activity yet.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left">
+          <div className="rtable-wrap overflow-x-auto">
+            <table className="rtable w-full min-w-[760px] border-separate border-spacing-0 text-left">
               <thead>
                 <tr>
                   {["Referrer", "Referred", "Code", "Status", ""].map((label) => (
@@ -359,15 +359,15 @@ export default function SubscriptionManagementPage() {
               <tbody>
                 {referralCredits.map((c) => (
                   <tr key={c.id} className="group transition-colors hover:bg-surface-container-low [&>td]:border-b [&>td]:border-outline/5 last:[&>td]:border-0">
-                    <td className="px-5 py-4 pl-8 text-sm text-on-surface">{c.referrerName ?? "—"}</td>
-                    <td className="px-5 py-4 text-sm text-on-surface">{c.referredName ?? "—"}</td>
-                    <td className="px-5 py-4 font-mono text-xs text-on-surface-variant">{c.referralCode}</td>
-                    <td className="px-5 py-4">
+                    <td data-label="Referrer" className="px-5 py-4 pl-8 text-sm text-on-surface">{c.referrerName ?? "—"}</td>
+                    <td data-label="Referred" className="px-5 py-4 text-sm text-on-surface">{c.referredName ?? "—"}</td>
+                    <td data-label="Code" className="px-5 py-4 font-mono text-xs text-on-surface-variant">{c.referralCode}</td>
+                    <td data-label="Status" className="px-5 py-4">
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.status === "applied" ? "bg-green-100 text-green-700" : "bg-surface-container-high text-on-surface-variant"}`}>
                         {c.status}
                       </span>
                     </td>
-                    <td className="py-4 pr-8 pl-5 text-right">
+                    <td data-full="actions" className="py-4 pr-8 pl-5 text-right">
                       {c.status === "pending" && (
                         <button
                           type="button"

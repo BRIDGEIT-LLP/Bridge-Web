@@ -23,7 +23,7 @@ export function StepProgress({ stepKey, showLabels = true }: StepProgressProps) 
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex gap-4">
+      <div className="flex gap-1.5 sm:gap-4">
         {ONBOARDING_STEPS.map((s, i) => (
           <div
             key={s.key}
@@ -34,7 +34,7 @@ export function StepProgress({ stepKey, showLabels = true }: StepProgressProps) 
         ))}
       </div>
       {showLabels && (
-        <div className="flex gap-4">
+        <div className="flex gap-1.5 sm:gap-4">
           {ONBOARDING_STEPS.map((s, i) => {
             const stepNo = i + 1;
             const isCurrent = stepNo === n;
@@ -42,7 +42,7 @@ export function StepProgress({ stepKey, showLabels = true }: StepProgressProps) 
             return (
               <span
                 key={s.key}
-                className={`flex-1 text-xs ${
+                className={`min-w-0 flex-1 text-xs ${
                   isCurrent
                     ? "font-bold text-primary"
                     : isDone
@@ -50,11 +50,18 @@ export function StepProgress({ stepKey, showLabels = true }: StepProgressProps) 
                       : "font-medium text-on-surface-variant"
                 }`}
               >
-                {stepNo} {s.label}
+                {stepNo}
+                <span className="max-sm:sr-only"> {s.label}</span>
               </span>
             );
           })}
         </div>
+      )}
+      {/* Seven names don't fit on a phone, so it names only the current step. */}
+      {showLabels && (
+        <p aria-hidden className="text-xs font-bold text-primary sm:hidden">
+          Step {n} of {ONBOARDING_STEPS.length} · {ONBOARDING_STEPS[n - 1]?.label}
+        </p>
       )}
     </div>
   );

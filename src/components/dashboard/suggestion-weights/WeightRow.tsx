@@ -21,15 +21,15 @@ export function WeightRow({ label, description, icon, value, onChange }: WeightR
   };
 
   return (
-    <div className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-surface-container-low">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 sm:flex-nowrap sm:px-5 transition-colors hover:bg-surface-container-low">
       {/* Icon + label */}
-      <div className="flex w-52 shrink-0 items-center gap-3">
+      <div className="flex w-full shrink-0 items-center gap-3 sm:w-52">
         <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-container text-on-primary-container">
           <Icon name={icon} size={18} />
         </div>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-on-surface">{label}</p>
-          <p className="truncate text-xs text-on-surface-variant">{description}</p>
+          <p className="text-xs sm:truncate text-on-surface-variant">{description}</p>
         </div>
       </div>
 
@@ -40,7 +40,7 @@ export function WeightRow({ label, description, icon, value, onChange }: WeightR
         max={100}
         value={value}
         onChange={handleSlider}
-        className="flex-1 cursor-pointer"
+        className="min-w-0 flex-1 cursor-pointer"
         style={{ accentColor: "var(--color-primary)" }}
       />
 

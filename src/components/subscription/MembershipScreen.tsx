@@ -436,8 +436,8 @@ export function MembershipScreen({
             ) : invoices.length === 0 ? (
               <p className="py-4 text-center text-sm text-on-surface-variant">No payments yet.</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+              <div className="rtable-wrap overflow-x-auto">
+                <table className="rtable w-full text-left text-sm">
                   <thead>
                     <tr className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
                       <th className="pb-2">Plan</th>
@@ -450,7 +450,7 @@ export function MembershipScreen({
                   <tbody>
                     {invoices.map((invoice) => (
                       <tr key={invoice.transaction_id} className="border-t border-outline-variant/10">
-                        <td className="py-3 text-on-surface">
+                        <td data-full="" className="py-3 text-on-surface">
                           {invoice.plan_name ?? "—"}
                           {invoice.status !== "success" && (
                             <span
@@ -460,10 +460,10 @@ export function MembershipScreen({
                             </span>
                           )}
                         </td>
-                        <td className="py-3 text-on-surface">{invoice.from_date ?? "—"}</td>
-                        <td className="py-3 text-on-surface">{invoice.to_date ?? "—"}</td>
-                        <td className="py-3 text-on-surface">{formatInr(invoice.amount)}</td>
-                        <td className="py-3">
+                        <td data-label="From" className="py-3 text-on-surface">{invoice.from_date ?? "—"}</td>
+                        <td data-label="To" className="py-3 text-on-surface">{invoice.to_date ?? "—"}</td>
+                        <td data-label="Amount" className="py-3 text-on-surface">{formatInr(invoice.amount)}</td>
+                        <td data-label="Invoice" className="py-3">
                           {invoice.invoice_number ? (
                             <button
                               type="button"

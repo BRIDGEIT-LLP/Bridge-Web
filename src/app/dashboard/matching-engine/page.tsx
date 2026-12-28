@@ -404,7 +404,8 @@ export default function MatchingEngineDashboardPage() {
                   </div>
                 ) : (
                   <>
-                    <table className="w-full border-collapse">
+                    <div className="rtable-wrap">
+                    <table className="rtable w-full border-collapse">
                       <thead>
                         <tr className="border-b border-outline/10 bg-surface-container-low text-left">
                           {["User", "Role", "Company", "Joined"].map((h) => (
@@ -417,17 +418,17 @@ export default function MatchingEngineDashboardPage() {
                       <tbody className="divide-y divide-outline/10">
                         {pageRows.map((profile) => (
                           <tr key={profile.userId} className="transition-colors hover:bg-surface-container">
-                            <td className="px-5 py-4">
+                            <td data-full="" className="px-5 py-4">
                               <div className="flex items-center gap-3">
                                 <AvatarInitials name={profile.name} photoKey={profile.profilePhoto} />
                                 <span className="text-sm font-semibold text-on-surface">{profile.name}</span>
                               </div>
                             </td>
-                            <td className="px-5 py-4 text-sm text-on-surface">
+                            <td data-label="Role" className="px-5 py-4 text-sm text-on-surface">
                               {ROLE_LABEL[profile.role] ?? profile.role}
                             </td>
-                            <td className="px-5 py-4 text-sm text-on-surface-variant">{profile.company}</td>
-                            <td className="px-5 py-4 text-sm text-on-surface-variant">
+                            <td data-label="Company" className="px-5 py-4 text-sm text-on-surface-variant">{profile.company}</td>
+                            <td data-label="Joined" className="px-5 py-4 text-sm text-on-surface-variant">
                               {profile.joinedAt
                                 ? new Date(profile.joinedAt).toLocaleDateString([], {
                                     day: "numeric", month: "short", year: "numeric",
@@ -438,6 +439,7 @@ export default function MatchingEngineDashboardPage() {
                         ))}
                       </tbody>
                     </table>
+                    </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline/10 px-5 py-4">
                       <p className="text-sm text-on-surface-variant">

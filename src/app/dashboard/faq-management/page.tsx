@@ -167,8 +167,8 @@ export default function FaqManagementPage() {
           emptyIcon="quiz"
           emptyText="No FAQs yet. Click 'Add FAQ' to create the first one."
         >
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-left">
+          <div className="rtable-wrap overflow-x-auto">
+            <table className="rtable w-full min-w-[640px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-outline/10">
                   {["#", "Question", "Answer", "Status", ""].map((h, i) => (
@@ -187,21 +187,21 @@ export default function FaqManagementPage() {
                     key={faq.id}
                     className="border-b border-outline/5 transition-colors last:border-0 hover:bg-surface-container-low"
                   >
-                    <td className="px-5 py-4 text-sm text-on-surface-variant">{faq.id}</td>
-                    <td className="px-5 py-4">
+                    <td data-label="#" className="px-5 py-4 text-sm text-on-surface-variant">{faq.id}</td>
+                    <td data-full="stack" className="px-5 py-4">
                       <p className="line-clamp-2 max-w-xs text-sm font-medium text-on-surface">
                         {faq.question}
                       </p>
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-full="stack" className="px-5 py-4">
                       <p className="line-clamp-2 max-w-sm text-sm text-on-surface-variant">
                         {faq.answer}
                       </p>
                     </td>
-                    <td className="px-5 py-4">
+                    <td data-label="Status" className="px-5 py-4">
                       <StatusBadge active={faq.is_active} />
                     </td>
-                    <td className="px-5 py-4 text-right">
+                    <td data-full="actions" className="px-5 py-4 text-right">
                       <button
                         type="button"
                         onClick={() => openEdit(faq)}
@@ -223,7 +223,7 @@ export default function FaqManagementPage() {
       {/* Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-surface-container-lowest p-6 shadow-xl">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-surface-container-lowest p-6 shadow-xl">
             {/* Modal header */}
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-lg font-extrabold text-on-surface">

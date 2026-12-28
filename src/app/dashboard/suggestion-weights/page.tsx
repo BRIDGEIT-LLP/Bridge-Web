@@ -109,7 +109,7 @@ export default function SuggestionWeightsPage() {
       {/* Parameter table */}
       <Card surface="lowest" padding="none" className="overflow-hidden">
         {/* Column headers */}
-        <div className="flex items-center gap-4 border-b border-outline/10 bg-surface-container-low px-5 py-3">
+        <div className="hidden items-center gap-4 border-b border-outline/10 bg-surface-container-low px-5 py-3 sm:flex">
           <p className="w-52 shrink-0 font-label text-xs font-bold uppercase tracking-wide text-on-surface-variant">
             Parameter
           </p>
@@ -164,7 +164,7 @@ export default function SuggestionWeightsPage() {
       </div>
 
       {/* Action buttons */}
-      <div className="mt-6 flex justify-end gap-3">
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
         <Button variant="secondary" leadingIcon="restart_alt" onClick={handleReset}>
           Reset to Defaults
         </Button>

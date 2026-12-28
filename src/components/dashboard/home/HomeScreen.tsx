@@ -59,8 +59,8 @@ export function HomeScreen({ firstName, home }: { firstName: string; home: HomeD
       <DiscoveryTrialBanner membership={home.membership} />
       <HomeStatRow stats={buildStats(home)} />
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div className="xl:col-span-2">
           <TopIntroductionsPanel matches={home.topIntroductions} />
         </div>
         <div className="flex flex-col gap-6">

@@ -98,6 +98,10 @@ export function DealRoomHeaderCard({
       ? `/dashboard/profile/${cp.userId}?roleId=${cp.roleId}&companyId=${cp.companyId}`
       : null;
 
+  // On narrow or short screens the stage names and hint are folded away to leave
+  // room for the conversation; this opens them.
+  const [stagesOpen, setStagesOpen] = useState(false);
+
   const dismiss = () => {
     setConfirmOpen(false);
     setRespondOpen(false);
@@ -105,7 +109,7 @@ export function DealRoomHeaderCard({
 
   return (
     <>
-      <div className="shrink-0 rounded-[14px] border border-[#E3E8EE] bg-white px-4 py-4 sm:px-5">
+      <div className="shrink-0 rounded-[14px] border border-[#E3E8EE] bg-white px-4 py-4 compact:py-3 sm:px-5">
         {/* Counterparty + the stage action */}
         <div className="flex flex-wrap items-start gap-3 sm:gap-3.5">
           <ConnectionAvatar name={cp.name} size={40} photoKey={cp.photoKey} />
@@ -139,13 +143,13 @@ export function DealRoomHeaderCard({
           </div>
 
           {!closed && (
-            <div className="flex shrink-0 gap-2">
+            <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-nowrap">
               {pending && !iRequested ? (
                 <>
                   <button
                     type="button"
                     onClick={onRejectStage}
-                    className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-[#CFD6DF] bg-white px-3 text-[12.5px] font-semibold text-[#5B6472] transition-colors hover:border-error/50 hover:text-error"
+                    className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-[#CFD6DF] bg-white px-3 text-[12.5px] font-semibold text-[#5B6472] transition-colors hover:border-error/50 hover:text-error max-sm:shrink-0"
                   >
                     <Icon name="close" size={15} />
                     Reject
@@ -153,7 +157,7 @@ export function DealRoomHeaderCard({
                   <button
                     type="button"
                     onClick={onAcceptStage}
-                    className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#0A49B0]"
+                    className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#0A49B0] max-sm:flex-1"
                   >
                     <Icon name="check" size={15} />
                     Accept move to {requestedLabel}
@@ -165,7 +169,7 @@ export function DealRoomHeaderCard({
                     type="button"
                     onClick={() => setConfirmOpen(true)}
                     disabled={iRequested}
-                    className="inline-flex min-h-8 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#0A49B0] disabled:cursor-not-allowed disabled:bg-[#A8BFE8]"
+                    className="inline-flex min-h-8 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#0A49B0] max-sm:flex-1 disabled:cursor-not-allowed disabled:bg-[#A8BFE8]"
                   >
                     {iRequested ? "Waiting for them to accept…" : `Move to ${nextLabel}`}
                   </button>
@@ -176,7 +180,7 @@ export function DealRoomHeaderCard({
         </div>
 
         {/* Stage bar — reached segments filled, current one emphasised */}
-        <div className="mt-4 grid grid-cols-4 gap-2" role="img" aria-label={`Stage ${room.stage + 1}: ${DEAL_STAGES[room.stage]}`}>
+        <div className="mt-4 grid grid-cols-4 gap-2 compact:mt-3" role="img" aria-label={`Stage ${room.stage + 1}: ${DEAL_STAGES[room.stage]}`}>
           {DEAL_STAGES.map((label, i) => {
             const reached = i <= room.stage;
             const current = i === room.stage;
@@ -184,7 +188,7 @@ export function DealRoomHeaderCard({
               <div key={label} className="min-w-0" title={DEAL_STAGE_INFO[i]}>
                 <div className="h-[3px] rounded-full" style={{ backgroundColor: reached ? BLUE : TRACK }} />
                 <p
-                  className={`mt-2 truncate text-xs ${current ? "font-semibold" : ""}`}
+                  className={`mt-2 break-words text-[10px] leading-tight min-[400px]:text-xs sm:truncate ${current ? "font-semibold" : ""} ${stagesOpen ? "" : "compact:hidden"}`}
                   style={{ color: current ? BLUE : reached ? "#1A1F2B" : "#5B6472" }}
                 >
                   Stage {i + 1} · {label}
@@ -194,7 +198,22 @@ export function DealRoomHeaderCard({
           })}
         </div>
 
-        <p className="mt-3 text-[13px] text-[#5B6472]">{stageHint(room.stage, hasOffersTab)}</p>
+        <button
+          type="button"
+          onClick={() => setStagesOpen((v) => !v)}
+          aria-expanded={stagesOpen}
+          className="mt-2 hidden w-full items-center justify-between gap-2 text-left text-xs font-semibold compact:flex"
+          style={{ color: BLUE }}
+        >
+          <span>
+            Stage {room.stage + 1} of {DEAL_STAGES.length} · {DEAL_STAGES[room.stage]}
+          </span>
+          <Icon name={stagesOpen ? "expand_less" : "expand_more"} size={18} />
+        </button>
+
+        <p className={`mt-3 text-[13px] text-[#5B6472] ${stagesOpen ? "" : "compact:hidden"}`}>
+          {stageHint(room.stage, hasOffersTab)}
+        </p>
       </div>
 
       {/* One reused modal: the requester's "confirm before requesting" prompt AND the

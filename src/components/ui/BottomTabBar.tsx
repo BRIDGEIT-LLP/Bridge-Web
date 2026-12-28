@@ -62,10 +62,10 @@ export function BottomTabBar({
                 <Icon name={item.icon} size={22} filled={item.active} />
                 {!!item.badge && item.badge > 0 && <Badge count={item.badge} />}
               </span>
-              <span className="max-w-full truncate text-[11px] font-semibold">{item.label}</span>
+              <span className="max-w-full truncate text-[10px] font-semibold min-[400px]:text-[11px]">{item.label}</span>
             </>
           );
-          const cls = `flex w-full flex-col items-center gap-0.5 px-1 py-2 transition-colors hover:text-on-surface ${tone}`;
+          const cls = `flex w-full flex-col items-center gap-0.5 px-0.5 py-2 transition-colors hover:text-on-surface ${tone}`;
 
           return (
             <li key={item.key} className="min-w-0 flex-1">

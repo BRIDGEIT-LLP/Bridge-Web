@@ -109,7 +109,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
         <DashboardNavbar onMenuClick={() => setNavOpen(true)} />
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div className="thin-scrollbar flex-1 overflow-y-auto">{children}</div>
-          {bottomTabs.length > 0 && moreOpen && <MoreScreen items={moreItems} onLogout={logout} />}
+          {bottomTabs.length > 0 && moreOpen && <MoreScreen items={moreItems} onLogout={logout} role={role} />}
         </div>
         {bottomTabs.length > 0 && <BottomTabBar items={tabItems} ariaLabel="Primary navigation" />}
       </div>

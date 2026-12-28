@@ -98,8 +98,8 @@ export default function VerificationQueuePage() {
           emptyIcon="verified_user"
           emptyText="Nothing waiting on review."
         >
-          <div className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-left">
+          <div className="rtable-wrap overflow-x-auto">
+            <table className="rtable w-full border-separate border-spacing-0 text-left">
               <thead>
                 <tr>
                   {COLUMNS.map((col) => (
@@ -120,7 +120,7 @@ export default function VerificationQueuePage() {
                       key={item.companyId}
                       className="group transition-colors last:[&>td]:border-0 hover:bg-surface-container-low [&>td]:border-b [&>td]:border-outline/5"
                     >
-                      <td className="px-5 py-4">
+                      <td data-full="" className="px-5 py-4">
                         <div className="flex min-w-0 items-center gap-3">
                           <Avatar photoKey={item.photoKey} alt={item.applicantName} className="size-9 shrink-0 rounded-full">
                             <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-container text-sm font-bold text-on-primary-container">
@@ -133,16 +133,16 @@ export default function VerificationQueuePage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-5 py-4 text-sm text-on-surface-variant">{queueRoleLabel(item.role)}</td>
-                      <td className="px-5 py-4"><VerificationStatusPill status={item.gstStatus} /></td>
-                      <td className="px-5 py-4"><VerificationStatusPill status={item.mcaStatus} /></td>
-                      <td className="px-5 py-4"><VerificationStatusPill status={item.panStatus} /></td>
-                      <td className="px-5 py-4"><VerificationStatusPill status={item.nameMatchStatus} /></td>
-                      <td className="px-5 py-4 text-sm text-on-surface-variant">{item.vouchedByName ?? "—"}</td>
-                      <td className={`px-5 py-4 text-sm font-semibold ${overdue ? "text-error" : "text-on-surface-variant"}`}>
+                      <td data-label="Role" className="px-5 py-4 text-sm text-on-surface-variant">{queueRoleLabel(item.role)}</td>
+                      <td data-label="GST" className="px-5 py-4"><VerificationStatusPill status={item.gstStatus} /></td>
+                      <td data-label="MCA" className="px-5 py-4"><VerificationStatusPill status={item.mcaStatus} /></td>
+                      <td data-label="PAN" className="px-5 py-4"><VerificationStatusPill status={item.panStatus} /></td>
+                      <td data-label="Name match" className="px-5 py-4"><VerificationStatusPill status={item.nameMatchStatus} /></td>
+                      <td data-label="Vouch" className="px-5 py-4 text-sm text-on-surface-variant">{item.vouchedByName ?? "—"}</td>
+                      <td data-label="Waiting" className={`px-5 py-4 text-sm font-semibold ${overdue ? "text-error" : "text-on-surface-variant"}`}>
                         {formatWaiting(item.submittedAt)}
                       </td>
-                      <td className="py-4 pl-5 pr-8 text-right">
+                      <td data-full="actions" className="py-4 pl-5 pr-8 text-right">
                         {/* Outline style per the design system (S48) — a light border and
                             transparent fill, not the filled primary button used elsewhere. */}
                         <button

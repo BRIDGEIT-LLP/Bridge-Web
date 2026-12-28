@@ -255,7 +255,7 @@ export function DashboardNavbar({ onMenuClick }: { onMenuClick?: () => void }) {
         pathname?.startsWith("/dashboard/members") || pathname?.startsWith("/dashboard/verification-queue");
 
     return (
-        <header className="flex h-16 shrink-0 items-center gap-2 border-b border-outline-variant/30 bg-surface-container-lowest px-3 sm:px-4 lg:grid lg:grid-cols-[1fr_3fr_1fr] lg:px-6">
+        <header className="flex h-16 shrink-0 items-center gap-2 border-b border-outline-variant/30 bg-surface-container-lowest px-3 sm:px-4 lg:px-6 xl:grid xl:grid-cols-[1fr_3fr_1fr]">
             <div className="flex shrink-0 items-center">
                 <button
                     type="button"
@@ -266,7 +266,7 @@ export function DashboardNavbar({ onMenuClick }: { onMenuClick?: () => void }) {
                     <Icon name="menu" size={24} />
                 </button>
             </div>
-            <div className="min-w-0 flex-1 lg:w-full lg:justify-self-center">
+            <div className="min-w-0 flex-1 xl:w-full xl:justify-self-center">
                 {!hideGlobalSearch && <NavbarSearch />}
             </div>
             <div className="flex min-w-0 shrink-0 items-center gap-1 justify-self-end sm:gap-2">

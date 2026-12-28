@@ -91,13 +91,13 @@ export function Modal({ open, onClose, title, headerContent, headerBorder = true
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxHeight: "85vh" }}
+        style={{ maxHeight: "85dvh" }}
         className={`flex w-full ${maxWidthClass} flex-col rounded-2xl border border-white/40 bg-surface-container-lowest ambient-shadow`}
       >
         {/* Header */}
         <div className={headerClassName ?? `flex shrink-0 items-center justify-between gap-3 p-4 sm:gap-4 sm:p-5 ${headerBorder ? "border-b border-outline/10" : ""}`}>
           {headerContent ?? (
-            <h2 className="min-w-0 flex-1 truncate font-headline text-lg font-bold text-on-surface sm:text-xl">{title}</h2>
+            <h2 className="min-w-0 flex-1 break-words font-headline text-lg font-bold text-on-surface sm:truncate sm:text-xl">{title}</h2>
           )}
           {headerExtra}
           <button
@@ -117,7 +117,7 @@ export function Modal({ open, onClose, title, headerContent, headerBorder = true
         {/* Footer — pass footer={null} to hide it entirely (e.g. when the action
             lives inside the scrollable body). */}
         {footer !== null && (
-          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-outline/10 p-4">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-outline/10 p-3 sm:gap-3 sm:p-4">
             {footer ?? (
               <button
                 type="button"

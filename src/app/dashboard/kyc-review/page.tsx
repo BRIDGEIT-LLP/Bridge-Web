@@ -123,7 +123,7 @@ export default function KycReviewPage() {
                 <button
                   type="button"
                   onClick={() => setSelected(item)}
-                  className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-surface-container-low"
+                  className="flex w-full items-center gap-2 px-3 py-3 text-left sm:gap-3 sm:px-5 transition-colors hover:bg-surface-container-low"
                 >
                   <Avatar photoKey={item.photoKey} alt={item.applicantName} className="size-9 shrink-0 rounded-full">
                     <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-container text-sm font-bold text-on-primary-container">
@@ -131,9 +131,13 @@ export default function KycReviewPage() {
                     </div>
                   </Avatar>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-on-surface">{item.applicantName}</p>
+                    <p className="break-words text-sm font-bold text-on-surface sm:truncate">{item.applicantName}</p>
                     <p className="truncate text-xs text-on-surface-variant">{item.email}</p>
-                    <p className="truncate text-xs text-on-surface-variant md:hidden">
+                    <p className="break-words text-xs text-on-surface-variant md:hidden">{item.organizationName ?? "—"}</p>
+                    {item.submittedAt && (
+                      <p className="text-xs text-on-surface-variant sm:hidden">Submitted {formatDate(item.submittedAt)}</p>
+                    )}
+                    <p className="break-words text-xs text-on-surface-variant md:hidden">
                       {item.documents
                         .map((doc) => `${doc.type}: ${KYC_REVIEW_STATUS_META[doc.status].label}`)
                         .join(" · ")}
