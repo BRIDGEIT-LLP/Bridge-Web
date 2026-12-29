@@ -6,7 +6,7 @@ import { AsyncState } from "@/components/ui/AsyncState";
 import { agoLabel } from "@/lib/connections";
 import { formatDateTime } from "@/lib/utils";
 import { fetchDealRoomActivity } from "@/services/deal-room.service";
-import { DEAL_STAGES, stageIndexFromValue } from "./deal-room-meta";
+import { DEAL_STAGES, formatMoney, stageIndexFromValue } from "./deal-room-meta";
 import type { DealActivityEvent } from "./types";
 
 interface ActivityTabProps {
@@ -32,6 +32,12 @@ export const ACTIVITY_ICONS: Record<DealActivityEvent["type"], string> = {
   ROOM_CLOSED: "lock",
 };
 
+/** Offer events arrive as "INR 50000000.00 · 5.00%" — shown like the offer cards: "₹5 Cr · 5%". */
+function offerDetail(detail: string): string {
+  const m = /^([A-Z]{3}) ([\d.]+) · ([\d.]+)%$/.exec(detail);
+  return m ? `${formatMoney(Number(m[2]), m[1])} · ${Number(m[3])}%` : detail;
+}
+
 /** One human sentence per event. `who` is "You" or the actor's first name. */
 export function activitySentence(e: DealActivityEvent, who: string, counterpartyName: string): string {
   const stage = DEAL_STAGES[stageIndexFromValue(e.detail)] ?? e.detail;
@@ -45,13 +51,13 @@ export function activitySentence(e: DealActivityEvent, who: string, counterparty
     case "STAGE_REJECTED":
       return `${who} declined the move to ${stage}`;
     case "OFFER_SENT":
-      return `${who} sent a funding offer (${e.detail})`;
+      return `${who} sent a funding offer (${offerDetail(e.detail)})`;
     case "OFFER_COUNTERED":
-      return `${who} sent a counter-offer (${e.detail})`;
+      return `${who} sent a counter-offer (${offerDetail(e.detail)})`;
     case "OFFER_ACCEPTED":
-      return `${who} accepted the offer (${e.detail})`;
+      return `${who} accepted the offer (${offerDetail(e.detail)})`;
     case "OFFER_REJECTED":
-      return `${who} rejected the offer (${e.detail})`;
+      return `${who} rejected the offer (${offerDetail(e.detail)})`;
     case "TERM_SHEET_UPDATED":
       return `${who} updated the term sheet (${e.detail})`;
     case "MEETING_SCHEDULED":

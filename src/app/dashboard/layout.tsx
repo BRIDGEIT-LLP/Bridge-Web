@@ -54,7 +54,10 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       label: t.label,
       icon: t.icon,
       href: t.route,
-      active: isTabActive(t.route),
+      // While "More" is up it is the current tab, not the page underneath it.
+      active: !moreOpen && isTabActive(t.route),
+      // Tapping the current page's tab doesn't change the pathname, so close "More" here.
+      onClick: () => setMoreOpen(false),
       // Badge counts are intentionally off for now — pass `badge` here once the
       // dashboard/API counts are ready.
     })),
@@ -103,7 +106,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <NotificationsProvider enabled={isUserRole(role)}>
-    <div className="flex h-full">
+    {/* Prototype page grey — overriding the tokens also covers pages that paint bg-surface. */}
+    <div className="flex h-full bg-surface [--color-background:#f6f8fa] [--color-surface:#f6f8fa]">
       <DashboardSidebar open={navOpen} onClose={closeNav} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <DashboardNavbar onMenuClick={() => setNavOpen(true)} />

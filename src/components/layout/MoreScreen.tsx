@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowLeftRight, LogOut } from "lucide-react";
 import { Icon } from "@/components/ui/Icon";
 import { PaymentFailedSidebarCard } from "@/components/layout/PaymentFailedSidebarCard";
 import { SUPPORT_NAV, type NavItem } from "@/lib/dashboard-nav";
@@ -27,7 +28,7 @@ export function MoreScreen({ items, onLogout, role }: MoreScreenProps) {
         {items.map((item) => (
           <li key={item.key}>
             <Link href={item.route} className={`${rowClass} transition-colors hover:bg-surface-container-low`}>
-              <Icon name={item.icon} size={22} className="shrink-0" />
+              <item.icon size={22} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
               <span className="flex-1">{item.label}</span>
               <Icon name="chevron_right" size={20} className="shrink-0 text-on-surface-variant" />
             </Link>
@@ -36,7 +37,7 @@ export function MoreScreen({ items, onLogout, role }: MoreScreenProps) {
         {/* Help stays visible but disabled (same as the desktop sidebar). */}
         <li>
           <span aria-disabled="true" className={`${rowClass} cursor-not-allowed opacity-50`}>
-            <Icon name={SUPPORT_NAV.icon} size={22} className="shrink-0" />
+            <SUPPORT_NAV.icon size={22} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
             <span className="flex-1">{SUPPORT_NAV.label}</span>
             <Icon name="chevron_right" size={20} className="shrink-0 text-on-surface-variant" />
           </span>
@@ -44,7 +45,7 @@ export function MoreScreen({ items, onLogout, role }: MoreScreenProps) {
         {/* Same disabled entry the desktop sidebar shows. */}
         <li>
           <span aria-disabled="true" className={`${rowClass} cursor-not-allowed opacity-50`}>
-            <Icon name="swap_horiz" size={22} className="shrink-0" />
+            <ArrowLeftRight size={22} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
             <span className="flex-1">Switch User</span>
           </span>
         </li>
@@ -57,7 +58,7 @@ export function MoreScreen({ items, onLogout, role }: MoreScreenProps) {
         onClick={onLogout}
         className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest px-5 py-4 text-sm font-semibold text-error"
       >
-        <Icon name="logout" size={22} className="shrink-0" />
+        <LogOut size={22} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
         Logout
       </button>
     </div>
