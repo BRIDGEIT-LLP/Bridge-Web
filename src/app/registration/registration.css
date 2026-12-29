@@ -246,7 +246,6 @@
 .bp .banner.err { background: var(--error-tint); color: var(--error); }
 
 /* Final screen: "Your application is with us" (verification status) */
-.bp .ob-card.narrow { max-width: 421px; }
 .bp .st-ico { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #FFF4DD; color: #B26A00; }
 .bp .st-ico.ok { background: var(--success-tint); color: var(--success); }
 .bp .st-ico.bad { background: var(--error-tint); color: var(--error); }
@@ -261,6 +260,9 @@
 .bp .st-help { font-size: 12.5px; color: var(--muted); }
 .bp .st-reason { background: var(--error-tint); color: var(--error); border-radius: var(--r-sm); padding: 10px 12px; font-size: 13px; }
 .bp .st-warn { background: #FFF4DD; color: #7A4A00; border-radius: var(--r-sm); padding: 10px 12px; font-size: 13px; }
+
+.bp .reup { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+.bp .reup h3 { font: 700 15px var(--font-display); margin: 0; }
 
 /* Step 7: Review your application */
 .bp .review-sec { border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
