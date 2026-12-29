@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArrowLeftRight, LogOut } from "lucide-react";
 import { Icon } from "@/components/ui/Icon";
 import { BrandLockup } from "@/components/layout/navbar";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -145,7 +146,7 @@ export function DashboardSidebar({ open = false, onClose }: DashboardSidebarProp
             onMouseLeave={hideLabel}
             className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-on-surface-variant opacity-50"
           >
-            <Icon name={item.icon} size={20} className="shrink-0" />
+            <item.icon size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
             <RowLabel collapsed={railCollapsed}>{item.label}</RowLabel>
           </span>
         </li>
@@ -160,11 +161,11 @@ export function DashboardSidebar({ open = false, onClose }: DashboardSidebarProp
           onMouseLeave={hideLabel}
           className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
             active
-              ? "bg-primary-container/50 text-primary"
+              ? "bg-[#EAF1FC] text-primary"
               : "text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface"
           }`}
         >
-          <Icon name={item.icon} size={20} filled={active} className="shrink-0" />
+          <item.icon size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
           <RowLabel collapsed={railCollapsed}>{item.label}</RowLabel>
           {item.key === "verification-queue" && !railCollapsed && verificationQueueCount > 0 && (
             <NavBadge count={verificationQueueCount} />
@@ -187,7 +188,7 @@ export function DashboardSidebar({ open = false, onClose }: DashboardSidebarProp
         }`}
       />
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-full w-64 max-w-[80vw] shrink-0 flex-col border-r border-outline-variant/30 bg-surface-container-low transition-[transform,visibility] duration-200 lg:relative lg:inset-auto lg:z-auto lg:max-w-none lg:translate-x-0 lg:visible lg:transition-[width] ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-full w-64 max-w-[80vw] shrink-0 flex-col border-r border-[#E3E8EE] bg-white transition-[transform,visibility] duration-200 lg:relative lg:inset-auto lg:z-auto lg:max-w-none lg:translate-x-0 lg:visible lg:transition-[width] ${
           open ? "translate-x-0" : "invisible -translate-x-full"
         } ${railCollapsed ? "lg:w-20" : "lg:w-64"}`}
       >
@@ -245,7 +246,7 @@ export function DashboardSidebar({ open = false, onClose }: DashboardSidebarProp
             onMouseLeave={hideLabel}
             className="mb-2 flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-on-surface-variant opacity-50"
           >
-            <Icon name="swap_horiz" size={20} className="shrink-0" />
+            <ArrowLeftRight size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
             <RowLabel collapsed={railCollapsed}>Switch User</RowLabel>
           </button>
         )}
@@ -257,7 +258,7 @@ export function DashboardSidebar({ open = false, onClose }: DashboardSidebarProp
           onMouseLeave={hideLabel}
           className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-error transition-colors hover:bg-error/10"
         >
-          <Icon name="logout" size={20} className="shrink-0" />
+          <LogOut size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
           <RowLabel collapsed={railCollapsed}>Logout</RowLabel>
         </button>
       </div>

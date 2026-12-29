@@ -8,7 +8,7 @@ export interface BottomTabItem {
   label: string;
   /** Material Symbols Outlined icon name. */
   icon: string;
-  /** Renders a link when set. Omit and pass `onClick` for an action tab (e.g. "More"). */
+  /** Renders a link when set. Omit and pass only `onClick` for an action tab (e.g. "More"). */
   href?: string;
   onClick?: () => void;
   /** Highlights the tab as the current one. */
@@ -70,7 +70,7 @@ export function BottomTabBar({
           return (
             <li key={item.key} className="min-w-0 flex-1">
               {item.href ? (
-                <Link href={item.href} aria-current={item.active ? "page" : undefined} className={cls}>
+                <Link href={item.href} onClick={item.onClick} aria-current={item.active ? "page" : undefined} className={cls}>
                   {content}
                 </Link>
               ) : (
