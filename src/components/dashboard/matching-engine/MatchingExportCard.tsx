@@ -11,6 +11,10 @@ import type { MatchingExportChecks, MatchingExportSummary } from "@/types/api.ty
 import type { ApiError } from "@/lib/axios";
 
 const FORBIDDEN = 403;
+const NOT_SET_UP = 503;
+
+const failureText = (err: ApiError, text: string) =>
+  err.status === NOT_SET_UP ? "The export isn't set up on the server yet: MATCHING_EXPORT_KEY is missing." : text;
 
 /** Matching data export: date filter, download, and the checks that compare it with the database. */
 export function MatchingExportCard() {
@@ -57,8 +61,8 @@ export function MatchingExportCard() {
     try {
       await downloadMatchingExport({ from, to });
       toast.success("Export downloaded.");
-    } catch {
-      toast.error("Couldn't download the export. Please try again.");
+    } catch (err) {
+      toast.error(failureText(err as ApiError, "Couldn't download the export. Please try again."));
     } finally {
       setBusy(null);
     }
@@ -68,8 +72,8 @@ export function MatchingExportCard() {
     setBusy("checks");
     try {
       setResult(await runMatchingExportChecks({ from, to }));
-    } catch {
-      toast.error("Couldn't run the checks. Please try again.");
+    } catch (err) {
+      toast.error(failureText(err as ApiError, "Couldn't run the checks. Please try again."));
     } finally {
       setBusy(null);
     }
