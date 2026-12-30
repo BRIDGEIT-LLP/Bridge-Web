@@ -59,6 +59,13 @@ const formatInr = (amount: number) =>
     amount
   );
 
+/** "Founding member, monthly" / "Discovery trial" — the wording of the history table. */
+function historyPlanLabel(invoice: SubscriptionInvoice): string {
+  if (invoice.status === "trial") return "Discovery trial";
+  if (!invoice.billing_cycle) return invoice.plan_name ?? "—";
+  return `Founding member, ${invoice.billing_cycle === "yearly" ? "annual" : "monthly"}`;
+}
+
 const INVOICE_STATUS_STYLES: Record<SubscriptionInvoice["status"], string> = {
   success: "bg-green-100 text-green-700",
   pending: "bg-amber-100 text-amber-700",
@@ -428,7 +435,7 @@ export function MembershipScreen({
           </Card>
 
           <Card padding="md">
-            <h2 className="mb-4 font-headline text-sm font-bold text-on-surface">History and invoices</h2>
+            <h2 className="mb-4 font-headline text-[15px] font-bold text-on-surface">History and invoices</h2>
             {loadingInvoices ? (
               <div className="flex justify-center py-8">
                 <Icon name="progress_activity" size={24} className="animate-spin text-primary" />
@@ -436,23 +443,27 @@ export function MembershipScreen({
             ) : invoices.length === 0 ? (
               <p className="py-4 text-center text-sm text-on-surface-variant">No payments yet.</p>
             ) : (
-              <div className="rtable-wrap overflow-x-auto">
-                <table className="rtable w-full text-left text-sm">
-                  <thead>
-                    <tr className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                      <th className="pb-2">Plan</th>
-                      <th className="pb-2">From</th>
-                      <th className="pb-2">To</th>
-                      <th className="pb-2">Amount</th>
-                      <th className="pb-2">Invoice</th>
+              // Stays a table at every width (scrolls sideways on narrow screens).
+              <div className="overflow-x-auto rounded-xl border border-[#E3E8EE]">
+                <table className="w-full text-left text-[13px] text-[#1A1F2B]">
+                  <thead className="bg-[#F6F8FA]">
+                    <tr className="text-xs text-[#5B6472]">
+                      <th className="px-3.5 py-3 font-semibold">Plan</th>
+                      <th className="px-3.5 py-3 font-semibold">From</th>
+                      <th className="px-3.5 py-3 font-semibold">To</th>
+                      <th className="px-3.5 py-3 text-right font-semibold">Amount</th>
+                      <th className="px-3.5 py-3">
+                        <span className="sr-only">Invoice</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {invoices.map((invoice) => (
-                      <tr key={invoice.transaction_id} className="border-t border-outline-variant/10">
-                        <td data-full="" className="py-3 text-on-surface">
-                          {invoice.plan_name ?? "—"}
-                          {invoice.status !== "success" && (
+                    {/* The server lists the trial first; it is the oldest entry, so it goes last. */}
+                    {[...invoices].sort((a, b) => Number(a.status === "trial") - Number(b.status === "trial")).map((invoice) => (
+                      <tr key={invoice.transaction_id} className="border-t border-[#E3E8EE]">
+                        <td className="min-w-[170px] px-3.5 py-3">
+                          {historyPlanLabel(invoice)}
+                          {invoice.status !== "success" && invoice.status !== "trial" && (
                             <span
                               className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${INVOICE_STATUS_STYLES[invoice.status]}`}
                             >
@@ -460,11 +471,13 @@ export function MembershipScreen({
                             </span>
                           )}
                         </td>
-                        <td data-label="From" className="py-3 text-on-surface">{invoice.from_date ?? "—"}</td>
-                        <td data-label="To" className="py-3 text-on-surface">{invoice.to_date ?? "—"}</td>
-                        <td data-label="Amount" className="py-3 text-on-surface">{formatInr(invoice.amount)}</td>
-                        <td data-label="Invoice" className="py-3">
-                          {invoice.invoice_number ? (
+                        <td className="whitespace-nowrap px-3.5 py-3">{invoice.from_date ?? "—"}</td>
+                        <td className="whitespace-nowrap px-3.5 py-3">{invoice.to_date ?? "—"}</td>
+                        <td className="whitespace-nowrap px-3.5 py-3 text-right">
+                          {invoice.status === "trial" ? "Free" : formatInr(invoice.amount)}
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-3">
+                          {invoice.invoice_number && (
                             <button
                               type="button"
                               onClick={() => setOpenInvoiceId(invoice.transaction_id)}
@@ -472,8 +485,6 @@ export function MembershipScreen({
                             >
                               {invoice.invoice_number}
                             </button>
-                          ) : (
-                            <span className="text-on-surface-variant">—</span>
                           )}
                         </td>
                       </tr>

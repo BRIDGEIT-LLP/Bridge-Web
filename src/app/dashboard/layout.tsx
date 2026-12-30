@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { Ellipsis } from "lucide-react";
 import { BottomTabBar, type BottomTabItem } from "@/components/ui/BottomTabBar";
 import { getBottomTabsForRole, getNavForRole } from "@/lib/dashboard-nav";
 import { AuthProvider, useAuth } from "@/components/auth/AuthProvider";
@@ -61,7 +62,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       // Badge counts are intentionally off for now — pass `badge` here once the
       // dashboard/API counts are ready.
     })),
-    { key: "more", label: "More", icon: "more_horiz", active: moreOpen, onClick: () => setMoreOpen((v) => !v) },
+    { key: "more", label: "More", icon: Ellipsis, active: moreOpen, onClick: () => setMoreOpen((v) => !v) },
   ];
   // "More" lists every nav item the bottom tabs don't already cover, with My profile
   // ahead of Membership.
