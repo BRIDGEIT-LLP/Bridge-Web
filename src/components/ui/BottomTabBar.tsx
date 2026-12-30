@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Icon } from "@/components/ui/Icon";
+import type { LucideIcon } from "lucide-react";
 
 export interface BottomTabItem {
   key: string;
   label: string;
-  /** Material Symbols Outlined icon name. */
-  icon: string;
+  icon: LucideIcon;
   /** Renders a link when set. Omit and pass only `onClick` for an action tab (e.g. "More"). */
   href?: string;
   onClick?: () => void;
@@ -59,7 +58,7 @@ export function BottomTabBar({
           const content = (
             <>
               <span className="relative">
-                <Icon name={item.icon} size={22} filled={item.active} />
+                <item.icon size={22} strokeWidth={1.75} aria-hidden="true" />
                 {!!item.badge && item.badge > 0 && <Badge count={item.badge} />}
               </span>
               <span className="max-w-full truncate text-[10px] font-semibold min-[400px]:text-[11px]">{item.label}</span>
