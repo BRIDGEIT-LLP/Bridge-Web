@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { ArrowLeft, Check } from "lucide-react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { DocumentUploadCard, type ScannedDoc } from "@/components/onboarding/DocumentUploadCard";
-import { DOC_MAX_MB, type DocType } from "@/config/docTypes";
+import type { DocType } from "@/config/docTypes";
+import { hintFor, maxMbFor, scanTypeFor, tileLabel, toKycFile } from "@/lib/kyc-docs";
 import { useOnboarding } from "@/components/onboarding/OnboardingProvider";
 import { ONBOARDING_STEPS, stepNumber } from "@/lib/onboarding-steps";
 import { PAN_REGEX, AADHAAR_REGEX } from "@/lib/validation";
@@ -15,14 +16,6 @@ import { getKycRequirements, saveKycInfo } from "@/services/kyc.service";
 import type { ApiError } from "@/lib/axios";
 import type { KycDocFile, KycRequirement, KycRequirementsData, SaveKycInfoPayload } from "@/types/api.types";
 import "../registration.css";
-
-/** Map a scanned slot to the save-kyc-info file shape (s3 key + file metadata). */
-const toKycFile = (doc: ScannedDoc): KycDocFile => ({
-  s3_key: doc.s3Key,
-  mimetype: doc.mimetype,
-  file_name: doc.fileName,
-  file_size: doc.fileSize,
-});
 
 /** react-hook-form shape: per document type, side → scanned file (only files picked on this visit). */
 interface DocumentUploadForm {
@@ -43,27 +36,6 @@ interface TileSpec {
 function ErrorText({ msg }: { msg?: string }) {
   if (!msg) return null;
   return <p className="msg" style={{ color: "var(--error)" }}>{msg}</p>;
-}
-
-const MIME_NAMES: Record<string, string> = { "image/png": "PNG", "image/jpeg": "JPG", "application/pdf": "PDF" };
-
-/** Size limit enforced in the browser: the frontend's own DOC_MAX_MB, falling back to what the API sends. */
-function maxMbFor(doc: KycRequirement) {
-  return DOC_MAX_MB[doc.document_type] ?? doc.max_size_mb;
-}
-
-/** "PNG, JPG or PDF, up to 10 MB" / "PDF only, up to 20 MB": formats from the API, size from maxMbFor. */
-function hintFor(doc: KycRequirement) {
-  const names = doc.accepted_mime_types.map((m) => MIME_NAMES[m] ?? m);
-  const formats = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
-  return `${formats}, up to ${maxMbFor(doc)} MB`;
-}
-
-/** Which scan endpoint a document goes through: images, PDFs, or whichever the chosen file is. */
-function scanTypeFor(doc: KycRequirement): "image" | "document" | "auto" {
-  const imageOnly = doc.accepted_mime_types.every((m) => m.startsWith("image/"));
-  const pdfOnly = doc.accepted_mime_types.every((m) => m === "application/pdf");
-  return imageOnly ? "image" : pdfOnly ? "document" : "auto";
 }
 
 const listJoin = (a: string[]) => (a.length <= 1 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
@@ -148,7 +120,7 @@ export default function DocumentUploadPage() {
     doc.sides.map((side) => ({
       doc,
       side,
-      label: doc.sides.length > 1 ? `${doc.label.replace(/ card$/i, "")}, ${side}` : doc.label,
+      label: tileLabel(doc, side),
     })),
   );
 

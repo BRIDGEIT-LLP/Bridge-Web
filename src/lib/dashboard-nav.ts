@@ -7,56 +7,83 @@
  * `src/app/dashboard/<segment>/page.tsx` as each section is built out.
  */
 
+import {
+  House,
+  Inbox,
+  Briefcase,
+  IndianRupee,
+  Bell,
+  CreditCard,
+  User,
+  Compass,
+  Combine,
+  SlidersHorizontal,
+  Users,
+  Banknote,
+  ShieldCheck,
+  ArrowLeftRight,
+  MessageCircleQuestionMark,
+  ShieldUser,
+  Settings,
+  CircleQuestionMark,
+  createLucideIcon,
+  type LucideIcon,
+} from "lucide-react";
 import type { Role } from "@/lib/roles";
+
+/** Two overlapping rings (Introductions) — Lucide has no equivalent. */
+const RingsIcon = createLucideIcon("rings", [
+  ["circle", { cx: "8", cy: "12", r: "6", key: "left" }],
+  ["circle", { cx: "16", cy: "12", r: "6", key: "right" }],
+]);
 
 export interface NavItem {
   key: string;
   label: string;
-  /** Material Symbols Outlined icon name. */
-  icon: string;
+  icon: LucideIcon;
   /** Absolute route under /dashboard. */
   route: string;
 }
 
 // Items shared across the three user roles — declared once, reused below.
-const DASHBOARD: NavItem = { key: "dashboard", label: "Home", icon: "space_dashboard", route: "/dashboard" };
+const DASHBOARD: NavItem = { key: "dashboard", label: "Home", icon: House, route: "/dashboard" };
 // Reels temporarily hidden from all roles — uncomment to restore.
 // const REELS: NavItem = { key: "reels", label: "Reels", icon: "smart_display", route: "/dashboard/reels" };
 // AI Insights temporarily hidden from all roles — uncomment (and the entries below) to restore.
 // const AI_INSIGHTS: NavItem = { key: "ai-insights", label: "AI Insights", icon: "auto_awesome", route: "/dashboard/ai-insights" };
-const DISCOVER: NavItem = { key: "discover", label: "Discover", icon: "explore", route: "/dashboard/discover" };
-const EXPLORE: NavItem = { key: "explore", label: "Introductions", icon: "groups", route: "/dashboard/explore" };
-const CONNECTIONS: NavItem = { key: "connections", label: "Requests", icon: "hub", route: "/dashboard/connections" };
-const DEAL_ROOM: NavItem = { key: "deal-room", label: "Deal rooms", icon: "handshake", route: "/dashboard/deal-room" };
-const OFFERS: NavItem = { key: "offers", label: "Offers", icon: "request_quote", route: "/dashboard/offers" };
-const NOTIFICATIONS: NavItem = { key: "notifications", label: "Notifications", icon: "notifications", route: "/dashboard/notifications" };
-const SUBSCRIPTION: NavItem = { key: "subscription", label: "Membership", icon: "card_membership", route: "/dashboard/subscription" };
-const PROFILE: NavItem = { key: "profile", label: "My profile", icon: "account_circle", route: "/dashboard/profile" };
+const DISCOVER: NavItem = { key: "discover", label: "Discover", icon: Compass, route: "/dashboard/discover" };
+const EXPLORE: NavItem = { key: "explore", label: "Introductions", icon: RingsIcon, route: "/dashboard/explore" };
+const CONNECTIONS: NavItem = { key: "connections", label: "Requests", icon: Inbox, route: "/dashboard/connections" };
+const DEAL_ROOM: NavItem = { key: "deal-room", label: "Deal rooms", icon: Briefcase, route: "/dashboard/deal-room" };
+const OFFERS: NavItem = { key: "offers", label: "Offers", icon: IndianRupee, route: "/dashboard/offers" };
+const NOTIFICATIONS: NavItem = { key: "notifications", label: "Notifications", icon: Bell, route: "/dashboard/notifications" };
+const SUBSCRIPTION: NavItem = { key: "subscription", label: "Membership", icon: CreditCard, route: "/dashboard/subscription" };
+const PROFILE: NavItem = { key: "profile", label: "My profile", icon: User, route: "/dashboard/profile" };
 
 // Shared staff (admin / super_admin) menu — declared once, reused for both roles.
 const ADMIN_OPT: NavItem[] = [
   DASHBOARD,
-  { key: "matching-engine", label: "Matching Engine", icon: "join_inner", route: "/dashboard/matching-engine" },
-  { key: "suggestion-weights", label: "Suggestion Weights", icon: "tune", route: "/dashboard/suggestion-weights" },
-  { key: "members", label: "Members", icon: "group", route: "/dashboard/members" },
-  { key: "subscription-management", label: "Subscriptions", icon: "payments", route: "/dashboard/subscription-management" },
-  { key: "verification-queue", label: "Verification Queue", icon: "verified_user", route: "/dashboard/verification-queue" },
-  { key: "role-switch", label: "Role Switch", icon: "swap_horiz", route: "/dashboard/role-switch" },
-  { key: "faq-management", label: "FAQ Management", icon: "quiz", route: "/dashboard/faq-management" },
+  { key: "matching-engine", label: "Matching Engine", icon: Combine, route: "/dashboard/matching-engine" },
+  { key: "suggestion-weights", label: "Suggestion Weights", icon: SlidersHorizontal, route: "/dashboard/suggestion-weights" },
+  { key: "members", label: "Members", icon: Users, route: "/dashboard/members" },
+  { key: "subscription-management", label: "Subscriptions", icon: Banknote, route: "/dashboard/subscription-management" },
+  { key: "verification-queue", label: "Verification Queue", icon: ShieldCheck, route: "/dashboard/verification-queue" },
+  { key: "role-switch", label: "Role Switch", icon: ArrowLeftRight, route: "/dashboard/role-switch" },
+  { key: "faq-management", label: "FAQ Management", icon: MessageCircleQuestionMark, route: "/dashboard/faq-management" },
   PROFILE,
 ];
 
 const SUPER_ADMIN_OPT: NavItem[] = [
   DASHBOARD,
-  { key: "matching-engine", label: "Matching Engine", icon: "join_inner", route: "/dashboard/matching-engine" },
-  { key: "suggestion-weights", label: "Suggestion Weights", icon: "tune", route: "/dashboard/suggestion-weights" },
-  { key: "members", label: "Members", icon: "group", route: "/dashboard/members" },
-  { key: "subscription-management", label: "Subscriptions", icon: "payments", route: "/dashboard/subscription-management" },
-  { key: "verification-queue", label: "Verification Queue", icon: "verified_user", route: "/dashboard/verification-queue" },
-  { key: "role-switch", label: "Role Switch", icon: "swap_horiz", route: "/dashboard/role-switch" },
-  { key: "faq-management", label: "FAQ Management", icon: "quiz", route: "/dashboard/faq-management" },
-  { key: "admin-management", label: "Admin Management", icon: "admin_panel_settings", route: "/dashboard/admin-management" },
-  { key: "system-management", label: "System Management", icon: "settings", route: "/dashboard/system-management" },
+  { key: "matching-engine", label: "Matching Engine", icon: Combine, route: "/dashboard/matching-engine" },
+  { key: "suggestion-weights", label: "Suggestion Weights", icon: SlidersHorizontal, route: "/dashboard/suggestion-weights" },
+  { key: "members", label: "Members", icon: Users, route: "/dashboard/members" },
+  { key: "subscription-management", label: "Subscriptions", icon: Banknote, route: "/dashboard/subscription-management" },
+  { key: "verification-queue", label: "Verification Queue", icon: ShieldCheck, route: "/dashboard/verification-queue" },
+  { key: "role-switch", label: "Role Switch", icon: ArrowLeftRight, route: "/dashboard/role-switch" },
+  { key: "faq-management", label: "FAQ Management", icon: MessageCircleQuestionMark, route: "/dashboard/faq-management" },
+  { key: "admin-management", label: "Admin Management", icon: ShieldUser, route: "/dashboard/admin-management" },
+  { key: "system-management", label: "System Management", icon: Settings, route: "/dashboard/system-management" },
   PROFILE,
 ];
 
@@ -64,7 +91,7 @@ const SUPER_ADMIN_OPT: NavItem[] = [
  * Support entry pinned at the bottom of the sidebar for ALL roles.
  * Points to the FAQ page — clicking "Help" shows the FAQ list.
  */
-export const SUPPORT_NAV: NavItem = { key: "support", label: "Help", icon: "support_agent", route: "/dashboard/faq" };
+export const SUPPORT_NAV: NavItem = { key: "support", label: "Help", icon: CircleQuestionMark, route: "/dashboard/faq" };
 
 export const DASHBOARD_NAV: Record<Role, NavItem[]> = {
   super_admin: SUPER_ADMIN_OPT,
@@ -99,7 +126,7 @@ export const DASHBOARD_NAV: Record<Role, NavItem[]> = {
   ],
   b2b_enterprise: [
     DASHBOARD,
-    // { key: "match", label: "Match", icon: "join_inner", route: "/dashboard/match" },
+    // { key: "match", label: "Match", icon: Combine, route: "/dashboard/match" },
     // REELS,
     // { key: "global", label: "Global", icon: "public", route: "/dashboard/global" },
     // AI_INSIGHTS,
@@ -115,27 +142,20 @@ export const DASHBOARD_NAV: Record<Role, NavItem[]> = {
   ],
 };
 
-/** Primary mobile bottom-tab entry. */
-export interface BottomTab {
-  key: string;
-  label: string;
-  icon: string;
-  route: string;
-}
-
 /**
  * Bottom tab bar (mobile) for the three user roles. A trailing "More" tab, added by
  * the layout, opens the full sidebar drawer. Staff roles have 8+ admin sections so
- * they keep the drawer only — no entry here means no bottom bar.
+ * they keep the drawer only — no entry here means no bottom bar. The entries reuse the
+ * sidebar's items so both screen sizes always show the same icons.
  */
-const USER_BOTTOM_TABS: BottomTab[] = [
-  { key: "home", label: "Home", icon: "home", route: "/dashboard" },
-  { key: "introductions", label: "Introductions", icon: "group_add", route: "/dashboard/explore" },
-  { key: "requests", label: "Requests", icon: "inbox", route: "/dashboard/connections" },
-  { key: "rooms", label: "Rooms", icon: "handshake", route: "/dashboard/deal-room" },
+const USER_BOTTOM_TABS: NavItem[] = [
+  DASHBOARD,
+  EXPLORE,
+  CONNECTIONS,
+  { ...DEAL_ROOM, label: "Rooms" },
 ];
 
-export function getBottomTabsForRole(role: Role): BottomTab[] {
+export function getBottomTabsForRole(role: Role): NavItem[] {
   return role === "startup" || role === "investor" || role === "b2b_enterprise" ? USER_BOTTOM_TABS : [];
 }
 

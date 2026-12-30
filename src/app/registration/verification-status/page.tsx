@@ -4,20 +4,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BrandLockup } from "@/components/layout/navbar";
 import Link from "next/link";
 import { Check, Clock, ShieldCheck, ShieldX } from "lucide-react";
-import { Icon } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/input";
 import { logoutSession } from "@/lib/logout";
 import { useRouter } from "next/navigation";
 import { useOnboarding } from "@/components/onboarding/OnboardingProvider";
 import { getBusinessCheck, type BusinessCheckData } from "@/services/user.service";
 import "../registration.css";
 import { DocumentPreviewModal } from "@/components/onboarding/DocumentPreviewModal";
-import { DocumentUploadCard, type ScannedDoc, type UploadSlot } from "@/components/onboarding/DocumentUploadCard";
-import { DOC_MAX_MB } from "@/config/docTypes";
+import { DocumentUploadCard, type ScannedDoc } from "@/components/onboarding/DocumentUploadCard";
+import { hintFor, maxMbFor, scanTypeFor, tileLabel, toKycFile } from "@/lib/kyc-docs";
 import { getKycDocs } from "@/services/file.service";
-import { saveKycInfo } from "@/services/kyc.service";
+import { getKycRequirements, saveKycInfo } from "@/services/kyc.service";
 import { AADHAAR_REGEX, PAN_REGEX } from "@/lib/validation";
-import type { GetKycDocsResponse, KycDocEntry, KycDocFile, KycReviewStatus, SaveKycInfoPayload } from "@/types/api.types";
+import type { GetKycDocsResponse, KycDocEntry, KycDocFile, KycRequirement, KycReviewStatus, SaveKycInfoPayload } from "@/types/api.types";
 import { toast } from "sonner";
 import type { ApiError } from "@/lib/axios";
 
@@ -55,70 +53,27 @@ interface SubmittedDoc {
   status: ReviewState;
 }
 
-type DocType = "AADHAAR" | "PAN";
 type AnyDocType = "AADHAAR" | "PAN" | "GST_CERTIFICATE" | "INCORPORATION_CERTIFICATE" | "PITCH_DECK";
 type DocsByType = Partial<Record<AnyDocType, KycDocEntry>>;
 
-/**
- * Per-document config for the re-upload cards — the same card/validation setup the
- * document-upload step uses, so a resubmission collects exactly the same shape. The map
- * key doubles as the scan API's `docType`.
- */
-const REUPLOAD_CONFIG: Record<
-  DocType,
-  { title: string; subtitle: string; icon: string; slots: UploadSlot[]; numberLabel: string; maxLength: number; placeholder: string; uppercase: boolean; test: (v: string) => boolean; numberError: string }
-> = {
-  AADHAAR: {
-    title: "Aadhaar Card",
-    subtitle: "Front and back view required",
-    icon: "badge",
-    slots: [
-      { key: "front", label: "Front Side", side: "front" },
-      { key: "back", label: "Back Side", side: "back" },
-    ],
-    numberLabel: "Aadhaar Number",
-    maxLength: 12,
-    placeholder: "1234 5678 9012",
-    uppercase: false,
-    test: (v) => AADHAAR_REGEX.test(v),
-    numberError: "Enter a valid 12-digit Aadhaar number.",
-  },
-  PAN: {
-    title: "PAN Card",
-    subtitle: "Clear photo of the original card",
-    icon: "credit_card",
-    slots: [{ key: "pan", label: "PAN Card" }],
-    numberLabel: "PAN Number",
-    maxLength: 10,
-    placeholder: "ABCDE1234F",
-    uppercase: true,
-    test: (v) => PAN_REGEX.test(v.toUpperCase()),
-    numberError: "Enter a valid PAN (e.g. ABCDE1234F).",
-  },
+/** Numbers the member types themselves (GSTIN and CIN come from the verified company record). */
+const NUMBER_RULES: Partial<Record<AnyDocType, { maxLength: number; placeholder: string; numeric: boolean; test: (v: string) => boolean; error: string }>> = {
+  AADHAAR: { maxLength: 12, placeholder: "1234 5678 9012", numeric: true, test: (v) => AADHAAR_REGEX.test(v), error: "Enter a valid 12-digit Aadhaar number." },
+  PAN: { maxLength: 10, placeholder: "ABCDE1234F", numeric: false, test: (v) => PAN_REGEX.test(v.toUpperCase()), error: "Enter a valid PAN (e.g. ABCDE1234F)." },
 };
 
-/** Map a scanned slot to the save-kyc-info file shape (s3 key + file metadata). */
-const toKycFile = (doc: ScannedDoc): KycDocFile => ({
-  s3_key: doc.s3Key,
-  mimetype: doc.mimetype,
-  file_name: doc.fileName,
-  file_size: doc.fileSize,
-});
-
 /**
- * The document types the user is allowed to replace, given the submission was rejected.
- *
- * Normally the reviewer marks the offending documents `Rejected` one by one before
- * rejecting the submission, and only those are offered. But the admin's Reject button is
- * only blocked when every document is already approved — so a reviewer can reject the
- * submission outright with every document still `Pending`. That left the user staring at
- * a rejection banner with nothing to act on, so fall back to every submitted type.
+ * What to ask for again after a rejection: the role's documents the reviewer marked `Rejected`
+ * (plus any never uploaded). The admin can also reject the whole submission without marking a
+ * document, and then every document of the role is asked for.
  */
-function collectRejectedTypes(byType: DocsByType): DocType[] {
-  const types = Object.keys(REUPLOAD_CONFIG) as DocType[];
-  const flagged = types.filter((t) => byType[t]?.status?.toLowerCase() === "rejected");
-  return flagged.length > 0 ? flagged : types.filter((t) => !!byType[t]);
+function documentsToResubmit(docs: KycRequirement[]): KycRequirement[] {
+  const flagged = docs.filter((d) => d.status?.toLowerCase() === "rejected" || !d.uploaded);
+  return flagged.length > 0 ? flagged : docs;
 }
+
+/** The server refuses a PAN that differs from the one on record, so only a missing one is typed. */
+const numberLocked = (d: KycRequirement) => d.document_type === "PAN" && !!d.number;
 
 /**
  * Merge the API's `docDetails` (an array of single-key objects like `[{AADHAAR:…},{PAN:…}]`)
@@ -165,13 +120,18 @@ export default function VerificationStatusPage() {
   const { data: onboarding } = useOnboarding();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
+  // The documents this role has to give, as listed for the registration Documents step.
+  const [requirements, setRequirements] = useState<KycRequirement[]>([]);
   // Re-upload state, keyed by document type: freshly scanned files, the retyped number,
   // and the in-flight/validation state of the resubmission.
-  const [reFiles, setReFiles] = useState<Partial<Record<DocType, Record<string, ScannedDoc>>>>({});
-  const [reNumbers, setReNumbers] = useState<Partial<Record<DocType, string>>>({});
+  const [reFiles, setReFiles] = useState<Partial<Record<AnyDocType, Record<string, ScannedDoc>>>>({});
+  const [reNumbers, setReNumbers] = useState<Partial<Record<AnyDocType, string>>>({});
   // Which numbers the user has unlocked with the pencil — locked by default so the
   // pre-filled value isn't edited by accident when only the photo was the problem.
-  const [editingNumbers, setEditingNumbers] = useState<Partial<Record<DocType, boolean>>>({});
+  const [editingNumbers, setEditingNumbers] = useState<Partial<Record<AnyDocType, boolean>>>({});
+  // Registered address: null until retyped, so the saved one shows.
+  const [savedAddress, setSavedAddress] = useState("");
+  const [reAddress, setReAddress] = useState<string | null>(null);
   const [resubmitting, setResubmitting] = useState(false);
 
   // Set to true by the mount effect's cleanup, and checked before every setState below:
@@ -181,9 +141,11 @@ export default function VerificationStatusPage() {
 
   const load = useCallback(async () => {
     try {
-      const [res, bizRes] = await Promise.all([getKycDocs(), getBusinessCheck().catch(() => null)]);
+      const [res, reqs, bizRes] = await Promise.all([getKycDocs(), getKycRequirements(), getBusinessCheck().catch(() => null)]);
       if (cancelled.current) return;
       setKyc(res);
+      setRequirements(reqs.documents);
+      setSavedAddress(reqs.registered_address ?? "");
       setBiz(bizRes?.data ?? null);
       setLoadError(null);
     } catch (err) {
@@ -233,28 +195,31 @@ export default function VerificationStatusPage() {
   const isPending = accountStatus === "PENDING";
   const copy = ACCOUNT_COPY[accountStatus];
 
-  // Only the documents the reviewer actually flagged can be replaced here.
-  const rejectedTypes = isRejected ? collectRejectedTypes(byType) : [];
-  /** The number to send for a type: whatever they retyped, else the one already on file. */
-  const numberFor = (t: DocType) => reNumbers[t] ?? byType[t]?.number ?? "";
+  // Only the role's documents that need replacing are asked for here.
+  const toResubmit = isRejected ? documentsToResubmit(requirements) : [];
+  /** The number to send for a document: whatever they retyped, else the one already on file. */
+  const numberFor = (d: KycRequirement) => reNumbers[d.document_type] ?? d.number ?? "";
+  const address = reAddress ?? savedAddress;
   const canResubmit =
-    rejectedTypes.length > 0 &&
-    rejectedTypes.every((t) => {
-      const cfg = REUPLOAD_CONFIG[t];
-      return cfg.slots.every((s) => !!reFiles[t]?.[s.key]) && cfg.test(numberFor(t));
+    toResubmit.length > 0 &&
+    address.trim().length >= 10 &&
+    toResubmit.every((d) => {
+      const rule = d.number_source === "user" ? NUMBER_RULES[d.document_type] : undefined;
+      return d.sides.every((side) => !!reFiles[d.document_type]?.[side]) && (!rule || numberLocked(d) || rule.test(numberFor(d)));
     });
 
   const handleResubmit = async () => {
-    const payload: SaveKycInfoPayload = {};
-    for (const t of rejectedTypes) {
-      const cfg = REUPLOAD_CONFIG[t];
-      const files = reFiles[t] ?? {};
-      const number = cfg.uppercase ? numberFor(t).toUpperCase() : numberFor(t);
-      if (t === "AADHAAR") {
-        payload.AADHAAR = { number, front: toKycFile(files.front), back: toKycFile(files.back) };
-      } else {
-        payload.PAN = { number, front: toKycFile(files.pan) };
-      }
+    const payload: SaveKycInfoPayload = { registered_address: address.trim() };
+    for (const d of toResubmit) {
+      const files = reFiles[d.document_type] ?? {};
+      // GSTIN / CIN are attached by the server, and so is the PAN already on record.
+      const number = d.number_source === "user" && !numberLocked(d) ? numberFor(d).toUpperCase() : "";
+      Object.assign(payload, {
+        [d.document_type]: {
+          ...(number ? { number } : {}),
+          ...Object.fromEntries(d.sides.map((side) => [side, toKycFile(files[side])])),
+        },
+      });
     }
 
     setResubmitting(true);
@@ -266,6 +231,7 @@ export default function VerificationStatusPage() {
       setReFiles({});
       setReNumbers({});
       setEditingNumbers({});
+      setReAddress(null);
       await load();
     } catch (err) {
       toast.error((err as ApiError)?.message ?? "Couldn't resubmit your documents. Please try again.");
@@ -300,7 +266,7 @@ export default function VerificationStatusPage() {
         </div>
 
         <main className="ob-main">
-          <section className="ob-card narrow">
+          <section className="ob-card wide">
             <span className={`st-ico${isApproved ? " ok" : isRejected ? " bad" : ""}`}>
               <HeroIcon size={22} />
             </span>
@@ -341,65 +307,87 @@ export default function VerificationStatusPage() {
             )}
 
             {/* Replace the rejected documents — only the ones the reviewer flagged. */}
-            {rejectedTypes.length > 0 && (
-              <div className="flex flex-col gap-3">
-                <h3 className="font-headline text-base font-bold text-on-surface">
-                  Re-upload rejected document{rejectedTypes.length > 1 ? "s" : ""}
-                </h3>
+            {toResubmit.length > 0 && (
+              <div className="reup">
+                <h3>Re-upload your document{toResubmit.length > 1 ? "s" : ""}</h3>
 
-                {/* Document numbers, pre-filled from what's on file and locked until the pencil unlocks one. */}
-                <div className="grid grid-cols-1 gap-3">
-                  {rejectedTypes.map((t) => {
-                    const cfg = REUPLOAD_CONFIG[t];
-                    const number = numberFor(t);
-                    const numberInvalid = number.length > 0 && !cfg.test(number);
-                    const editing = !!editingNumbers[t];
-                    return (
-                      <Input
-                        key={t}
-                        id={`${t}-number`}
-                        type="text"
-                        label={cfg.numberLabel}
-                        required
-                        maxLength={cfg.maxLength}
-                        placeholder={cfg.placeholder}
-                        className={cfg.uppercase ? "uppercase" : ""}
-                        inputMode={cfg.uppercase ? undefined : "numeric"}
-                        value={number}
-                        readOnly={!editing}
-                        error={numberInvalid ? cfg.numberError : undefined}
-                        onChange={(e) => setReNumbers((prev) => ({ ...prev, [t]: e.target.value }))}
-                        adornment={
-                          <button
-                            type="button"
-                            onClick={() => setEditingNumbers((prev) => ({ ...prev, [t]: !prev[t] }))}
-                            aria-label={`${editing ? "Done editing" : "Edit"} ${cfg.numberLabel}`}
-                            className="flex h-full items-center justify-center text-on-surface-variant transition-colors hover:text-primary"
-                          >
-                            <Icon name={editing ? "check" : "edit"} size={20} />
-                          </button>
-                        }
-                      />
-                    );
-                  })}
-                </div>
-
-                {rejectedTypes.map((t) => {
-                  const cfg = REUPLOAD_CONFIG[t];
+                {/* One block per document: its number, then its upload tiles. */}
+                {toResubmit.map((d) => {
+                  const type = d.document_type;
+                  const rule = d.number_source === "user" ? NUMBER_RULES[type] : undefined;
+                  const number = numberFor(d);
+                  const numberInvalid = !!rule && number.length > 0 && !rule.test(number);
+                  // Open for typing when there is nothing on record yet.
+                  const editing = !d.number || !!editingNumbers[type];
                   return (
-                    <DocumentUploadCard
-                      key={t}
-                      title={cfg.title}
-                      subtitle={cfg.subtitle}
-                      icon={cfg.icon}
-                      scanType="image"
-                      docType={t}
-                      slots={cfg.slots}
-                      maxSizeMB={DOC_MAX_MB[t]}
-                      onChange={(docs) => setReFiles((prev) => ({ ...prev, [t]: docs }))}
-                    />
+                    <div key={type} className="review-sec">
+                      {rule && (
+                        <div className={`field${numberInvalid ? " has-error" : ""}`}>
+                          <label htmlFor={`${type}-number`}>{d.number_label}</label>
+                          <div className="pw-wrap">
+                            <input
+                              id={`${type}-number`}
+                              type="text"
+                              maxLength={rule.maxLength}
+                              placeholder={rule.placeholder}
+                              className={rule.numeric ? "" : "uppercase"}
+                              inputMode={rule.numeric ? "numeric" : undefined}
+                              value={number}
+                              readOnly={!editing || numberLocked(d)}
+                              onChange={(e) => setReNumbers((prev) => ({ ...prev, [type]: e.target.value }))}
+                            />
+                            {d.number && !numberLocked(d) && (
+                              <button
+                                type="button"
+                                className="pw-toggle"
+                                onClick={() => setEditingNumbers((prev) => ({ ...prev, [type]: !prev[type] }))}
+                                aria-label={`${editing ? "Done editing" : "Edit"} ${d.number_label}`}
+                              >
+                                {editing ? "Done" : "Edit"}
+                              </button>
+                            )}
+                          </div>
+                          <span className="msg">{numberInvalid ? rule.error : ""}</span>
+                        </div>
+                      )}
+                      {d.number_source === "company" && d.number && (
+                        <p className="msg">{d.number_label}: {d.number}</p>
+                      )}
+                      {d.rejection_reason && <p className="msg">Last review: {d.rejection_reason}</p>}
+
+                      <div className={d.sides.length > 1 ? "tiles" : "stack"}>
+                        {d.sides.map((side) => (
+                          <DocumentUploadCard
+                            key={side}
+                            tile
+                            title={d.label}
+                            subtitle=""
+                            icon="description"
+                            scanType={scanTypeFor(d)}
+                            docType={type}
+                            slots={[{ key: side, label: tileLabel(d, side), side }]}
+                            accept={d.accepted_mime_types.join(",")}
+                            maxSizeMB={maxMbFor(d)}
+                            hint={hintFor(d)}
+                            onChange={(docs) =>
+                              setReFiles((prev) => {
+                                const next = { ...prev[type] };
+                                delete next[side];
+                                if (docs[side]) next[side] = docs[side];
+                                return { ...prev, [type]: next };
+                              })
+                            }
+                          />
+                        ))}
+                      </div>
+                    </div>
                   );
                 })}
+
+                <div className="field">
+                  <label htmlFor="registered-address">Registered address</label>
+                  <textarea id="registered-address" maxLength={500} value={address} onChange={(e) => setReAddress(e.target.value)} />
+                </div>
 
                 <button className="btn primary block" type="button" disabled={!canResubmit || resubmitting} onClick={handleResubmit}>
                   {resubmitting ? <span className="spin" /> : "Resubmit for verification"}

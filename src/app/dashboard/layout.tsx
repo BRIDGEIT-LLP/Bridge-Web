@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { Ellipsis } from "lucide-react";
 import { BottomTabBar, type BottomTabItem } from "@/components/ui/BottomTabBar";
 import { getBottomTabsForRole, getNavForRole } from "@/lib/dashboard-nav";
 import { AuthProvider, useAuth } from "@/components/auth/AuthProvider";
@@ -54,11 +55,14 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       label: t.label,
       icon: t.icon,
       href: t.route,
-      active: isTabActive(t.route),
+      // While "More" is up it is the current tab, not the page underneath it.
+      active: !moreOpen && isTabActive(t.route),
+      // Tapping the current page's tab doesn't change the pathname, so close "More" here.
+      onClick: () => setMoreOpen(false),
       // Badge counts are intentionally off for now — pass `badge` here once the
       // dashboard/API counts are ready.
     })),
-    { key: "more", label: "More", icon: "more_horiz", active: moreOpen, onClick: () => setMoreOpen((v) => !v) },
+    { key: "more", label: "More", icon: Ellipsis, active: moreOpen, onClick: () => setMoreOpen((v) => !v) },
   ];
   // "More" lists every nav item the bottom tabs don't already cover, with My profile
   // ahead of Membership.
@@ -103,7 +107,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <NotificationsProvider enabled={isUserRole(role)}>
-    <div className="flex h-full">
+    {/* Prototype page grey — overriding the tokens also covers pages that paint bg-surface. */}
+    <div className="flex h-full bg-surface [--color-background:#f6f8fa] [--color-surface:#f6f8fa]">
       <DashboardSidebar open={navOpen} onClose={closeNav} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <DashboardNavbar onMenuClick={() => setNavOpen(true)} />

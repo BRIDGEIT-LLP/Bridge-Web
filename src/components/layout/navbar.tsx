@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/Avatar";
 import { Loader } from "@/components/common/loader";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { useNotifications } from "@/components/notifications/NotificationsProvider";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { searchUsers } from "@/services/user.service";
 import { useMyProfilePhoto } from "@/lib/useMyProfilePhoto";
 import { initials } from "@/lib/admin-format";
@@ -223,24 +222,6 @@ function NavbarProfile() {
     );
 }
 
-/** Bell → Notifications screen, with an unread dot. User roles only (staff have no inbox). */
-function NotificationBell() {
-    const { role } = useAuth();
-    const { unreadCount } = useNotifications();
-    if (!isUserRole(role)) return null;
-
-    return (
-        <Link
-            href="/dashboard/notifications"
-            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
-            className="relative flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-highest hover:text-on-surface"
-        >
-            <Icon name="notifications" size={22} />
-            {unreadCount > 0 && <span aria-hidden="true" className="absolute right-2.5 top-2.5 size-2 rounded-full bg-error ring-2 ring-surface-container-lowest" />}
-        </Link>
-    );
-}
-
 /**
  * Dashboard variant of the navbar. Rendered inside the dashboard content column
  * (to the right of the sidebar), so it starts where the sidebar ends. It omits the
@@ -249,6 +230,8 @@ function NotificationBell() {
  */
 export function DashboardNavbar({ onMenuClick }: { onMenuClick?: () => void }) {
     const pathname = usePathname();
+    // Staff have no notification inbox.
+    const { role } = useAuth();
     // The Members and Verification Queue screens have their own in-page search (or none,
     // per their design) — the global member-search box isn't part of either mockup there.
     const hideGlobalSearch =
@@ -270,7 +253,7 @@ export function DashboardNavbar({ onMenuClick }: { onMenuClick?: () => void }) {
                 {!hideGlobalSearch && <NavbarSearch />}
             </div>
             <div className="flex min-w-0 shrink-0 items-center gap-1 justify-self-end sm:gap-2">
-                <NotificationBell />
+                {isUserRole(role) && <NotificationBell />}
                 <NavbarProfile />
             </div>
         </header>
