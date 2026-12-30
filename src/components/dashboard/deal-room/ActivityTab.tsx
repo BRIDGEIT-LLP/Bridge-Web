@@ -6,7 +6,7 @@ import { AsyncState } from "@/components/ui/AsyncState";
 import { agoLabel } from "@/lib/connections";
 import { formatDateTime } from "@/lib/utils";
 import { fetchDealRoomActivity } from "@/services/deal-room.service";
-import { DEAL_STAGES, formatMoney, stageIndexFromValue } from "./deal-room-meta";
+import { DEAL_STAGES, stageIndexFromValue } from "./deal-room-meta";
 import type { DealActivityEvent } from "./types";
 
 interface ActivityTabProps {
@@ -32,10 +32,20 @@ export const ACTIVITY_ICONS: Record<DealActivityEvent["type"], string> = {
   ROOM_CLOSED: "lock",
 };
 
-/** Offer events arrive as "INR 50000000.00 · 5.00%" — shown like the offer cards: "₹5 Cr · 5%". */
+/** Unabbreviated amount with digit grouping — Indian grouping for INR. */
+function formatFullAmount(amount: number, currency: string): string {
+  return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+/** Offer events arrive as "INR 50000000.00 · 5.00%" — shown here with the full amount: "₹5,00,00,000 · 5%" (cards and lists use "₹5 Cr"). */
 function offerDetail(detail: string): string {
   const m = /^([A-Z]{3}) ([\d.]+) · ([\d.]+)%$/.exec(detail);
-  return m ? `${formatMoney(Number(m[2]), m[1])} · ${Number(m[3])}%` : detail;
+  return m ? `${formatFullAmount(Number(m[2]), m[1])} · ${Number(m[3])}%` : detail;
 }
 
 /** One human sentence per event. `who` is "You" or the actor's first name. */
