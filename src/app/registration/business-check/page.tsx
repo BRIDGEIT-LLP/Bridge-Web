@@ -257,7 +257,10 @@ export default function BusinessCheckPage() {
         // pan_registered_name is only ever set by a genuine SurePass pass (never on the
         // neutral "pending review" path), so its presence means this PAN was already live-
         // checked and resolved — safe to show as verified without re-billing the vendor.
-        if (saved.pan_registered_name) {
+        // Guarded by panRef the same way the GST/CIN branches above guard their registered-name
+        // set: without it, a user who already typed a different PAN before this resolves would
+        // see "verified" (and the OLD PAN's name) attached to a value that was never checked.
+        if (saved.pan_registered_name && (panRef.current === "" || panRef.current === saved.pan_number)) {
           setPanState((cur) => (cur === "idle" ? "verified" : cur));
           setPanRegisteredName(saved.pan_registered_name);
         } else if (saved.pan_number && (panRef.current === "" || panRef.current === saved.pan_number)) {
