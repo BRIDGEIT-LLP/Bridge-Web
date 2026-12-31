@@ -9,13 +9,14 @@ import { Select } from "@/components/ui/Select";
 import { Loader } from "@/components/common/loader";
 import { AsyncState } from "@/components/ui/AsyncState";
 import { DocumentPreviewModal } from "@/components/onboarding/DocumentPreviewModal";
-import { fetchVerificationQueueDetail, reviewKyc } from "@/services/admin.service";
+import { fetchVerificationQueueDetail, reviewKyc, reviewKycDocument } from "@/services/admin.service";
+import { KYC_REVIEW_STATUS_META, StatusPill } from "@/components/dashboard/kyc-status";
 import { VerificationStatusPill } from "./VerificationStatusPill";
 import { detailRoleLabel, formatApplicantSize } from "@/lib/verification-queue-format";
 import { emitVerificationQueueChanged } from "@/lib/verification-queue-events";
 import { formatDateTime } from "@/lib/admin-format";
 import { VERIFICATION_REJECTION_REASONS } from "@/config/constant";
-import type { VerificationQueueDetail } from "@/types/api.types";
+import type { KycReviewStatus, VerificationQueueDetail } from "@/types/api.types";
 import type { ApiError } from "@/lib/axios";
 
 const DOC_TYPE_LABELS: Record<string, string> = {
@@ -31,6 +32,9 @@ interface DocRow {
   key: string;
   label: string;
   s3Key: string | null;
+  /** Front and back rows of one document share the id, so one decision covers both. */
+  kycId: number;
+  status: KycReviewStatus;
 }
 
 /** Shown instead of a blank/dash for any value the backend doesn't have yet. */
@@ -49,14 +53,15 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
 /** Flattens one AADHAAR entry (front+back) into two rows; everything else is one row. */
 function toDocRows(documents: VerificationQueueDetail["documents"]): DocRow[] {
   return documents.flatMap((d) => {
+    const { kycId, status } = d;
     if (d.documentType === "AADHAAR") {
       const rows: DocRow[] = [];
-      if (d.frontS3Key) rows.push({ key: `${d.documentType}-front`, label: "Aadhaar front", s3Key: d.frontS3Key });
-      if (d.backS3Key) rows.push({ key: `${d.documentType}-back`, label: "Aadhaar back", s3Key: d.backS3Key });
+      if (d.frontS3Key) rows.push({ key: `${d.documentType}-front`, label: "Aadhaar front", s3Key: d.frontS3Key, kycId, status });
+      if (d.backS3Key) rows.push({ key: `${d.documentType}-back`, label: "Aadhaar back", s3Key: d.backS3Key, kycId, status });
       return rows;
     }
     return d.frontS3Key
-      ? [{ key: d.documentType, label: DOC_TYPE_LABELS[d.documentType] ?? d.documentType, s3Key: d.frontS3Key }]
+      ? [{ key: d.documentType, label: DOC_TYPE_LABELS[d.documentType] ?? d.documentType, s3Key: d.frontS3Key, kycId, status }]
       : [];
   });
 }
@@ -83,6 +88,7 @@ export function VerificationQueueDetailModal({
   const [reasonCode, setReasonCode] = useState("");
   const [submitting, setSubmitting] = useState<"APPROVE" | "REJECT" | null>(null);
   const [previewS3Key, setPreviewS3Key] = useState<string | null>(null);
+  const [docSubmitting, setDocSubmitting] = useState<"APPROVE" | "REJECT" | null>(null);
 
   useEffect(() => {
     if (!companyId) {
@@ -127,6 +133,28 @@ export function VerificationQueueDetailModal({
       toast.error((err as ApiError).message);
     } finally {
       setSubmitting(null);
+    }
+  };
+
+  const docRows = detail ? toDocRows(detail.documents) : [];
+  const previewRow = docRows.find((row) => row.s3Key === previewS3Key);
+
+  const reviewDocument = async (kycId: number, action: "APPROVE" | "REJECT") => {
+    setDocSubmitting(action);
+    try {
+      await reviewKycDocument(kycId, action);
+      const status: KycReviewStatus = action === "APPROVE" ? "APPROVED" : "REJECTED";
+      setDetail((current) =>
+        current && {
+          ...current,
+          documents: current.documents.map((d) => (d.kycId === kycId ? { ...d, status } : d)),
+        },
+      );
+      toast.success(action === "APPROVE" ? "Document approved." : "Document rejected.");
+    } catch (err) {
+      toast.error((err as ApiError).message);
+    } finally {
+      setDocSubmitting(null);
     }
   };
 
@@ -242,23 +270,26 @@ export function VerificationQueueDetailModal({
 
               <div>
                 <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-on-surface-variant">Documents</h3>
-                {toDocRows(detail.documents).length === 0 ? (
+                {docRows.length === 0 ? (
                   <p className="text-sm text-on-surface-variant">No documents uploaded yet.</p>
                 ) : (
                   <div className="overflow-hidden rounded-xl border border-outline/10">
-                    {toDocRows(detail.documents).map((row, i) => (
+                    {docRows.map((row, i) => (
                       <div
                         key={row.key}
                         className={`flex items-center justify-between px-3 py-2.5 text-sm ${i > 0 ? "border-t border-outline/10" : ""}`}
                       >
                         <span className="text-on-surface">{row.label}</span>
-                        <button
-                          type="button"
-                          onClick={() => setPreviewS3Key(row.s3Key)}
-                          className="font-semibold text-primary hover:underline"
-                        >
-                          View
-                        </button>
+                        <span className="flex items-center gap-3">
+                          <StatusPill {...KYC_REVIEW_STATUS_META[row.status]} />
+                          <button
+                            type="button"
+                            onClick={() => setPreviewS3Key(row.s3Key)}
+                            className="font-semibold text-primary hover:underline"
+                          >
+                            View
+                          </button>
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -277,7 +308,18 @@ export function VerificationQueueDetailModal({
         </AsyncState>
       </Modal>
 
-      <DocumentPreviewModal s3Key={previewS3Key} onClose={() => setPreviewS3Key(null)} />
+      <DocumentPreviewModal
+        s3Key={previewS3Key}
+        onClose={() => setPreviewS3Key(null)}
+        title={previewRow?.label}
+        review={
+          previewRow && {
+            status: previewRow.status,
+            submitting: docSubmitting,
+            onDecide: (action) => reviewDocument(previewRow.kycId, action),
+          }
+        }
+      />
     </>
   );
 }

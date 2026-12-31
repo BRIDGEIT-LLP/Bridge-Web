@@ -421,6 +421,7 @@ export async function fetchVerificationQueueDetail(companyId: string): Promise<V
     nameMatchNote: (raw.nameMatchNote as string | null) ?? null,
     maxRejections: raw.maxRejections != null ? Number(raw.maxRejections) : undefined,
     documents: (Array.isArray(docsRaw) ? docsRaw : []).map((d) => ({
+      kycId: Number(d.kycId),
       documentType: String(d.documentType ?? ""),
       status: toReviewStatus(d.status),
       frontS3Key: (d.frontS3Key as string | null) ?? null,
