@@ -79,7 +79,7 @@ export function KycReviewDrawer({
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   // Per-document review state: optimistic status override + which doc is in-flight.
   const [docStatus, setDocStatus] = useState<Record<number, KycReviewStatus>>({});
-  const [docSubmitting, setDocSubmitting] = useState<number | null>(null);
+  const [docSubmitting, setDocSubmitting] = useState<{ kycId: number; action: "APPROVE" | "REJECT" } | null>(null);
 
   // Reset note + per-doc overrides each time a different submission opens.
   useEffect(() => {
@@ -110,7 +110,7 @@ export function KycReviewDrawer({
   const reviewDocument = async (doc: KycDocument, action: "APPROVE" | "REJECT") => {
     const current = docStatus[doc.kycId] ?? doc.status;
     if (current !== "PENDING") return;
-    setDocSubmitting(doc.kycId);
+    setDocSubmitting({ kycId: doc.kycId, action });
     try {
       const res = await reviewKycDocument(doc.kycId, action);
       const next: KycReviewStatus = action === "APPROVE" ? "APPROVED" : "REJECTED";
@@ -122,6 +122,8 @@ export function KycReviewDrawer({
       setDocSubmitting(null);
     }
   };
+
+  const previewDoc = submission?.documents.find((doc) => doc.sides.some((side) => side.s3Key === previewKey));
 
   const submitReview = async (action: ReviewKycPayload["action"]) => {
     if (!submission) return;
@@ -245,7 +247,7 @@ export function KycReviewDrawer({
           <div className="space-y-3">
             {submission.documents.map((doc) => {
               const status = docStatus[doc.kycId] ?? doc.status;
-              const busy = docSubmitting === doc.kycId;
+              const busy = docSubmitting?.kycId === doc.kycId;
               return (
                 <div key={doc.kycId} className="rounded-xl border border-outline/10 bg-surface-container-low p-3">
                   <div className="flex items-center gap-3">
@@ -354,7 +356,18 @@ export function KycReviewDrawer({
         </>
       )}
 
-      <DocumentPreviewModal s3Key={previewKey} onClose={() => setPreviewKey(null)} />
+      <DocumentPreviewModal
+        s3Key={previewKey}
+        onClose={() => setPreviewKey(null)}
+        title={previewDoc?.type}
+        review={
+          previewDoc && {
+            status: docStatus[previewDoc.kycId] ?? previewDoc.status,
+            submitting: docSubmitting?.kycId === previewDoc.kycId ? docSubmitting.action : null,
+            onDecide: (action) => reviewDocument(previewDoc, action),
+          }
+        }
+      />
     </Drawer>
   );
 }

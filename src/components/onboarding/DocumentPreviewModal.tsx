@@ -6,9 +6,17 @@ import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/modal/Modal";
 import { Button } from "@/components/ui/Button";
 import { Loader } from "@/components/common/loader";
+import { PdfPages } from "@/components/onboarding/PdfPages";
 import { useFilePreview } from "@/lib/useFilePreview";
 import { getOriginalFile } from "@/services/file.service";
+import { KYC_REVIEW_STATUS_META, StatusPill } from "@/components/dashboard/kyc-status";
 import type { ApiError } from "@/lib/axios";
+import type { KycReviewStatus } from "@/types/api.types";
+
+/** Phones and tablets can't be relied on to show a PDF in an <iframe>. */
+const needsPdfPages = () =>
+  typeof window !== "undefined" &&
+  (navigator.pdfViewerEnabled === false || window.matchMedia("(pointer: coarse)").matches);
 
 interface DocumentPreviewModalProps {
   /** S3 key of the file to preview; `null` closes the modal. */
@@ -27,6 +35,14 @@ interface DocumentPreviewModalProps {
    *  view-only file can't be saved from the native toolbar — download is then only
    *  possible via our own gated button. Default false (keeps the native toolbar). */
   hidePdfToolbar?: boolean;
+  /** Admin review of the previewed document: shows its status with Approve / Reject.
+   *  Omit for view-only previews. */
+  review?: {
+    status: KycReviewStatus;
+    /** The decision being saved, if any. */
+    submitting: "APPROVE" | "REJECT" | null;
+    onDecide: (action: "APPROVE" | "REJECT") => void;
+  };
 }
 
 /**
@@ -44,6 +60,7 @@ export function DocumentPreviewModal({
   fileName,
   mimeType,
   hidePdfToolbar = false,
+  review,
 }: DocumentPreviewModalProps) {
   const { url, isPdf, isHtml, loading, error } = useFilePreview(s3Key);
   const [downloading, setDownloading] = useState(false);
@@ -101,12 +118,42 @@ export function DocumentPreviewModal({
     save(url);
   };
 
-  const footer =
+  const downloadButton =
     downloadAllowed && url ? (
       <Button variant="secondary" leadingIcon="download" onClick={handleDownload} disabled={downloading}>
         {downloading ? "Downloading…" : "Download"}
       </Button>
     ) : undefined;
+
+  // A decision is one-way, and needs the document on screen: no buttons until it has loaded.
+  const canDecide = review?.status === "PENDING" && review.submitting === null && !loading && Boolean(url);
+
+  const footer = review ? (
+    <>
+      <span className="mr-auto self-center">
+        <StatusPill {...KYC_REVIEW_STATUS_META[review.status]} />
+      </span>
+      {downloadButton}
+      <Button
+        variant="secondary"
+        className="border border-error/30 !bg-transparent !text-error hover:!bg-error/10"
+        disabled={!canDecide}
+        onClick={() => review.onDecide("REJECT")}
+      >
+        {review.submitting === "REJECT" ? <Loader size={16} /> : "Reject document"}
+      </Button>
+      <Button
+        variant="secondary"
+        className="!bg-[#1F7A4D] text-white hover:!bg-[#19613f]"
+        disabled={!canDecide}
+        onClick={() => review.onDecide("APPROVE")}
+      >
+        {review.submitting === "APPROVE" ? <Loader size={16} /> : "Approve document"}
+      </Button>
+    </>
+  ) : (
+    downloadButton
+  );
 
   return (
     <Modal
@@ -140,6 +187,8 @@ export function DocumentPreviewModal({
             style={{ height: isWideHtmlPreview ? "65vh" : "70vh", border: 0 }}
             sandbox={isWideHtmlPreview ? "allow-same-origin allow-scripts" : "allow-same-origin"}
           />
+        ) : isPdf && needsPdfPages() ? (
+          <PdfPages key={url} url={url} />
         ) : isPdf ? (
           <iframe src={pdfSrc ?? undefined} title="Document preview" className="h-[70vh] w-full rounded-lg" />
         ) : (
