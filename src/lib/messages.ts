@@ -19,6 +19,8 @@ export const ERROR_MESSAGES = {
   GST_VERIFICATION_FAILED: "GSTIN could not be verified. Please check the number and try again.",
   /** CIN failed the verification check (generic fallback; backend message takes priority). */
   CIN_VERIFICATION_FAILED: "CIN could not be verified. Please check the number and try again.",
+  /** PAN failed the verification check (generic fallback; backend message takes priority). */
+  PAN_VERIFICATION_FAILED: "PAN could not be verified. Please check the number and try again.",
 } as const;
 
 /**

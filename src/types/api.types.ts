@@ -59,7 +59,23 @@ export interface VerifyCinResponse {
     dateOfIncorporation?: string | null;
     registeredAddress?: string | null;
     rocCode?: string | null;
-    /** Raw response body from sandbox.co.in's mca/company/master-data/search call. */
+    /** Raw response body from SurePass's corporate/company-details call. */
+    verificationDetails?: unknown;
+  };
+}
+
+/** Payload sent to check a PAN (registration form, on field blur). Mirrors VerifyGstPayload. */
+export interface VerifyPanPayload {
+  pan: string;
+}
+
+export interface VerifyPanResponse {
+  success?: boolean;
+  message?: string;
+  data?: {
+    verified: boolean;
+    registeredName?: string | null;
+    /** Raw response body from SurePass's pan/pan-adv-v3 call. */
     verificationDetails?: unknown;
   };
 }

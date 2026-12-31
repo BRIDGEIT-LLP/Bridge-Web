@@ -43,9 +43,10 @@ export const API_ENDPOINTS = {
   // Checks a GSTIN against sandbox.co.in — called when the GST field loses focus
   // on the registration form, ahead of the full submit.
   VERIFY_GST: `${AUTH}/verify-gst`,
-  // Checks a CIN — mirrors VERIFY_GST. Currently backed by a fixed mock response
-  // on the backend pending a real CIN verification API.
+  // Checks a CIN — mirrors VERIFY_GST, via SurePass (sandbox for now; see backend).
   VERIFY_CIN: `${AUTH}/verify-cin`,
+  // Checks a PAN — mirrors VERIFY_GST/VERIFY_CIN, via SurePass's PAN Advanced API.
+  VERIFY_PAN: `${AUTH}/verify-pan`,
   // TODO: replace with the real login path from the curl.
   LOGIN: `${AUTH}/login`,
   LOGIN_OTP: `${AUTH}/login/otp`,

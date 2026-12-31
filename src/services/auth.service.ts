@@ -8,6 +8,8 @@ import type {
   VerifyGstResponse,
   VerifyCinPayload,
   VerifyCinResponse,
+  VerifyPanPayload,
+  VerifyPanResponse,
   LoginPayload,
   LoginResponse,
   LoginOtpPayload,
@@ -96,11 +98,18 @@ export async function verifyGst(payload: VerifyGstPayload): Promise<VerifyGstRes
 }
 
 /**
- * Check a CIN — mirrors verifyGst above. Currently backed by a fixed mock
- * response on the backend pending full validation of the live CIN API.
+ * Check a CIN — mirrors verifyGst above, via SurePass (sandbox for now).
  */
 export async function verifyCin(payload: VerifyCinPayload): Promise<VerifyCinResponse> {
   const { data } = await api.post<VerifyCinResponse>(API_ENDPOINTS.VERIFY_CIN, payload);
+  return data;
+}
+
+/**
+ * Check a PAN — mirrors verifyGst/verifyCin above, via SurePass's PAN Advanced API.
+ */
+export async function verifyPan(payload: VerifyPanPayload): Promise<VerifyPanResponse> {
+  const { data } = await api.post<VerifyPanResponse>(API_ENDPOINTS.VERIFY_PAN, payload);
   return data;
 }
 
