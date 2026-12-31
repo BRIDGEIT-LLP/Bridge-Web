@@ -97,7 +97,7 @@ function RegisterPageInner() {
       confirmPassword: "",
       countryCode: "+91",
       contact: "",
-      role: "startup",
+      role: "b2b_enterprise",
       vouch: "",
       termsAccepted: false,
     },
@@ -116,7 +116,7 @@ function RegisterPageInner() {
       confirmPassword: "",
       countryCode: String(data.countryCode ?? "") || "+91",
       contact: String(data.contact ?? ""),
-      role: String(data.role ?? "") || "startup",
+      role: String(data.role ?? "") || "b2b_enterprise",
       vouch: String(data.vouch ?? ""),
       termsAccepted: true,
     });

@@ -928,6 +928,7 @@ export interface VerificationQueueListItem {
 
 /** One document row in the applicant detail modal (S49). */
 export interface VerificationQueueDocument {
+  kycId: number;
   documentType: string;
   status: KycReviewStatus;
   frontS3Key?: string | null;
