@@ -96,52 +96,16 @@ export default function BusinessCheckPage() {
   // the number it fetched for, not a newer one the user typed in the meantime.
   const gstRef = useRef(gst);
   const cinRef = useRef(cin);
+  const panRef = useRef(pan);
   useEffect(() => {
     gstRef.current = gst;
   }, [gst]);
   useEffect(() => {
     cinRef.current = cin;
   }, [cin]);
-
-  // Prefill from what PUT /business-check stored, e.g. after a refresh, on another device, or when
-  // resuming from step 1 with a GSTIN/CIN already carried in the local draft. Only fills fields that
-  // are still empty so it never overwrites what the user has typed.
   useEffect(() => {
-    let cancelled = false;
-    getBusinessCheck()
-      .then((res) => {
-        const saved = res.data;
-        if (cancelled || !saved) return;
-        if (saved.cin_number && saved.is_cin_verified) {
-          setCin((cur) => cur || saved.cin_number!);
-          setCinState((cur) => (cur === "idle" ? "verified" : cur));
-          if (saved.mca_registered_name && (cinRef.current === "" || cinRef.current === saved.cin_number)) {
-            setMcaRegisteredName(saved.mca_registered_name);
-          }
-        }
-        if (saved.gst_number && saved.is_gst_verified) {
-          setGst((cur) => cur || saved.gst_number!);
-          setGstState((cur) => (cur === "idle" ? "verified" : cur));
-          if (saved.gst_registered_name && (gstRef.current === "" || gstRef.current === saved.gst_number)) {
-            setGstRegisteredName(saved.gst_registered_name);
-          }
-        }
-        if (saved.pan_number) setPan((cur) => cur || saved.pan_number!);
-        // pan_registered_name is only ever set by a genuine SurePass pass (never on the
-        // neutral "pending review" path), so its presence means this PAN was already live-
-        // checked and resolved — safe to show as verified without re-billing the vendor.
-        if (saved.pan_registered_name) {
-          setPanState((cur) => (cur === "idle" ? "verified" : cur));
-          setPanRegisteredName(saved.pan_registered_name);
-        }
-      })
-      .catch(() => {
-        /* nothing saved yet, or offline: the local draft is enough */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    panRef.current = pan;
+  }, [pan]);
 
   // Recomputed whenever either input changes — the registered name (from a live check just now, or
   // a saved one restored above) or declaredCompanyName (data.legalName, which loads asynchronously
@@ -265,6 +229,52 @@ export default function BusinessCheckPage() {
       setPanMsg((err as ApiError).message ?? ERROR_MESSAGES.PAN_VERIFICATION_FAILED);
     }
   };
+
+  // Prefill from what PUT /business-check stored, e.g. after a refresh, on another device, or when
+  // resuming from step 1 with a GSTIN/CIN already carried in the local draft. Only fills fields that
+  // are still empty so it never overwrites what the user has typed.
+  useEffect(() => {
+    let cancelled = false;
+    getBusinessCheck()
+      .then((res) => {
+        const saved = res.data;
+        if (cancelled || !saved) return;
+        if (saved.cin_number && saved.is_cin_verified) {
+          setCin((cur) => cur || saved.cin_number!);
+          setCinState((cur) => (cur === "idle" ? "verified" : cur));
+          if (saved.mca_registered_name && (cinRef.current === "" || cinRef.current === saved.cin_number)) {
+            setMcaRegisteredName(saved.mca_registered_name);
+          }
+        }
+        if (saved.gst_number && saved.is_gst_verified) {
+          setGst((cur) => cur || saved.gst_number!);
+          setGstState((cur) => (cur === "idle" ? "verified" : cur));
+          if (saved.gst_registered_name && (gstRef.current === "" || gstRef.current === saved.gst_number)) {
+            setGstRegisteredName(saved.gst_registered_name);
+          }
+        }
+        if (saved.pan_number) setPan((cur) => cur || saved.pan_number!);
+        // pan_registered_name is only ever set by a genuine SurePass pass (never on the
+        // neutral "pending review" path), so its presence means this PAN was already live-
+        // checked and resolved — safe to show as verified without re-billing the vendor.
+        if (saved.pan_registered_name) {
+          setPanState((cur) => (cur === "idle" ? "verified" : cur));
+          setPanRegisteredName(saved.pan_registered_name);
+        } else if (saved.pan_number && (panRef.current === "" || panRef.current === saved.pan_number)) {
+          // No genuine SurePass pass yet (e.g. not on the dev allowlist) — the live check never
+          // ran this visit, so without re-running it here Continue would stay stuck on
+          // "Still needed: a verified PAN" after every reload until the user manually
+          // re-triggers it by editing or blurring the field.
+          void runPan(saved.pan_number);
+        }
+      })
+      .catch(() => {
+        /* nothing saved yet, or offline: the local draft is enough */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   /**
    * Save as draft: the verified GSTIN / CIN and a well-formed PAN are written to the database as they are (nothing
@@ -453,6 +463,10 @@ export default function BusinessCheckPage() {
                         setPanState("idle");
                         setPanMsg("");
                         setPanRegisteredName(null);
+                        // Invalidate any in-flight check: without this, editing down from 10
+                        // characters while a request for the old value is still pending lets
+                        // that stale response land and mark the now-different value "verified".
+                        panReq.current++;
                         if (next.length === 10) void runPan(next);
                         return;
                       }
@@ -465,6 +479,8 @@ export default function BusinessCheckPage() {
                         // (nulled on a non-passed outcome, or a successful check that just
                         // returns none) would keep showing a verdict for the PREVIOUS GSTIN.
                         setGstRegisteredName(null);
+                        // Invalidate any in-flight check (see PAN above for why).
+                        gstReq.current++;
                         if (v.length === 15) void runGst(v);
                         return;
                       }
@@ -473,6 +489,8 @@ export default function BusinessCheckPage() {
                       setCinMsg("");
                       setCinStatus(null);
                       setMcaRegisteredName(null);
+                      // Invalidate any in-flight check (see PAN above for why).
+                      cinReq.current++;
                       if (v.length === 21) void runCin(v);
                     }}
                     onBlur={() => {
